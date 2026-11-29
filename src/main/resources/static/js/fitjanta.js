@@ -600,6 +600,52 @@ const FJ = (() => {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addCredit);
     else addCredit();
 
+    // ------------------------------------------------------------------
+    // Opening intro: plays once each time the app is opened (per session)
+    // ------------------------------------------------------------------
+    function intro() {
+        if (/\/(qr|offline|credits)\.html$/.test(location.pathname)) return;
+        try {
+            if (sessionStorage.getItem("fjIntro")) return;
+            sessionStorage.setItem("fjIntro", "1");
+        } catch (e) { /* storage blocked: still show it */ }
+
+        const el = document.createElement("div");
+        el.className = "fj-intro";
+        el.setAttribute("role", "presentation");
+        el.innerHTML = `<div class="fi-waves" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="fi-glow" aria-hidden="true"></div>
+            <div class="fi-logo"></div>
+            <div class="fi-bar" aria-hidden="true"><i></i></div>
+            <div class="fi-credit">Built by <b>Tejas Gavhane</b></div>`;
+        document.documentElement.classList.add("fj-intro-on");
+        document.body.appendChild(el);
+
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            el.classList.add("out");
+            document.documentElement.classList.remove("fj-intro-on");
+            setTimeout(() => el.remove(), 800);
+        };
+        el.addEventListener("click", finish);           // tap to skip
+        setTimeout(finish, 6000);                        // safety net
+
+        fetch("img/logo-hero.svg")
+            .then(r => r.text())
+            .then(svg => {
+                el.querySelector(".fi-logo").innerHTML = svg;
+                requestAnimationFrame(() => {
+                    el.classList.add("go");
+                    setTimeout(() => { if (done) return; sound.play("success"); }, 1450);   // only audible if the browser allows it
+                    setTimeout(finish, 3250);
+                });
+            })
+            .catch(finish);
+    }
+    if (document.body) intro(); else document.addEventListener("DOMContentLoaded", intro);
+
     // Installable app (PWA): register the service worker on secure origins
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
         window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* optional */ }));
