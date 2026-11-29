@@ -29,9 +29,26 @@ public class MailService {
     public MailService(@Value("${BREVO_API_KEY:}") String apiKey,
                        @Value("${MAIL_FROM:}") String from,
                        @Value("${MAIL_FROM_NAME:FitJanta}") String fromName) {
-        this.apiKey = apiKey;
-        this.from = from;
+        this.apiKey = normaliseKey(apiKey);
+        this.from = from == null ? "" : from.trim();
         this.fromName = fromName;
+    }
+
+    /**
+     * Brevo shows keys either plain ("xkeysib-...") or wrapped for MCP as
+     * base64 of {"api_key":"xkeysib-..."}. Accept both.
+     */
+    static String normaliseKey(String raw) {
+        String k = raw == null ? "" : raw.trim().replace("\"", "");
+        if (k.isEmpty() || k.startsWith("xkeysib-")) return k;
+        try {
+            String decoded = new String(java.util.Base64.getDecoder().decode(k), java.nio.charset.StandardCharsets.UTF_8);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"api_key\"\\s*:\\s*\"([^\"]+)\"").matcher(decoded);
+            if (m.find()) return m.group(1).trim();
+        } catch (IllegalArgumentException notBase64) {
+            // use as is
+        }
+        return k;
     }
 
     public boolean isConfigured() {
