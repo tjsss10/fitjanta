@@ -54,6 +54,21 @@ const FJ = (() => {
     // API helper: JSON in, JSON out, readable error messages
     // ------------------------------------------------------------------
 
+    // On the Vercel copy, phones talk to the Render server directly (their own
+    // connection), instead of all users sharing Vercel's proxy.
+    const API_BASE = /\.vercel\.app$/.test(location.hostname) ? "https://fitjanta.onrender.com" : "";
+
+    /** Photos stored on the server ("/uploads/...") load from the API server too. */
+    function withBase(data) {
+        if (!API_BASE || data == null) return data;
+        if (typeof data === "string") return data.startsWith("/uploads/") ? API_BASE + data : data;
+        if (Array.isArray(data)) return data.map(withBase);
+        if (typeof data === "object") {
+            for (const k of Object.keys(data)) data[k] = withBase(data[k]);
+        }
+        return data;
+    }
+
     async function api(path, options = {}) {
         const init = { method: options.method || "GET", headers: {} };
         if (options.form) {
@@ -65,7 +80,7 @@ const FJ = (() => {
 
         let response;
         try {
-            response = await fetch(path, init);
+            response = await fetch(API_BASE + path, init);
         } catch (e) {
             const err = new Error("Can't reach the FitJanta server. Check your Wi-Fi.");
             err.status = 0;
@@ -92,7 +107,7 @@ const FJ = (() => {
             err.status = response.status;
             throw err;
         }
-        return data;
+        return withBase(data);
     }
 
     // ------------------------------------------------------------------
@@ -571,13 +586,17 @@ const FJ = (() => {
 
     function FJfmt(n) { return fmt(n); }
 
+    // Wake the server as soon as any page opens, so it is ready by the time
+    // the user taps something (the free server sleeps when nobody uses it).
+    try { fetch(API_BASE + "/api/auth/status", { cache: "no-store" }).catch(() => {}); } catch (e) { /* ignore */ }
+
     // Installable app (PWA): register the service worker on secure origins
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
         window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* optional */ }));
     }
 
     return {
-        user, setUser, logout, requireUser, refreshUser, api,
+        user, setUser, logout, requireUser, refreshUser, api, API_BASE, withBase,
         esc, initials, avatar, avatarOf, profileHref, colorFor, distanceKm, fmtDistance, timeAgo, greeting, fmt, brand, nav, toast, haptic,
         countUp, celebrate, setLoading, compressImage, formatCaption, activityMeta, sound, goalLabel,
         routeSvg, workoutTile, proofBadge,

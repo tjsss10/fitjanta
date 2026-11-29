@@ -108,7 +108,7 @@
 <script>
     async function showQr() {
         try {
-            const response = await fetch("/api/server-info");
+            const response = await fetch((/.vercel.app$/.test(location.hostname) ? "https://fitjanta.onrender.com" : "") + "/api/server-info");
             const info = await response.json();
             // Served from Vercel: share the Vercel address itself
             if (/\.vercel\.app$/.test(location.hostname)) {
