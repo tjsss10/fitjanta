@@ -35,9 +35,14 @@ public class XpService implements CommandLineRunner {
     private final ActivityRepository activities;
     private final ChallengeCompletionRepository completions;
     private final TerritoryRepository territories;
+    private final com.fitjanta.repository.ChallengeRepository challenges;
+    private final ChallengeVerifier challengeVerifier;
 
     public XpService(UserRepository users, ActivityRepository activities,
-                     ChallengeCompletionRepository completions, TerritoryRepository territories) {
+                     ChallengeCompletionRepository completions, TerritoryRepository territories,
+                     com.fitjanta.repository.ChallengeRepository challenges, ChallengeVerifier challengeVerifier) {
+        this.challenges = challenges;
+        this.challengeVerifier = challengeVerifier;
         this.users = users;
         this.activities = activities;
         this.completions = completions;
@@ -48,7 +53,8 @@ public class XpService implements CommandLineRunner {
     public User recalculate(User u) {
         int xp = activities.findByUserId(u.getId()).stream()
                 .filter(Activity::isVerified).mapToInt(Activity::getXp).sum();
-        xp += completions.findByUserId(u.getId()).stream().mapToInt(ChallengeCompletion::getXpEarned).sum();
+        xp += completions.findByUserId(u.getId()).stream().filter(c -> !c.isRevoked())
+                .mapToInt(ChallengeCompletion::getXpEarned).sum();
         xp += territories.findByUserId(u.getId()).size() * TERRITORY_XP;
         u.setXp(xp);
         u.setLevel(xp / 100 + 1);
@@ -73,6 +79,18 @@ public class XpService implements CommandLineRunner {
                 legacy++;
             }
         }
+        // Challenges claimed without proof (before proof existed) lose their XP
+        int revoked = 0;
+        for (ChallengeCompletion cc : completions.findAll()) {
+            if (cc.isRevoked()) continue;
+            var ch = challenges.findById(cc.getChallengeId()).orElse(null);
+            if (ch == null || challengeVerifier.missingProof(ch, cc.getUserId()) != null) {
+                cc.setRevoked(true);
+                completions.save(cc);
+                revoked++;
+            }
+        }
+        if (revoked > 0) log.info("Revoked {} challenge claims that had no verified workout behind them", revoked);
         for (User u : users.findAll()) {
             recalculate(u);
         }

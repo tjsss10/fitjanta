@@ -21,6 +21,9 @@ public class ChallengeCompletion {
     private int xpEarned;
     private LocalDateTime completedAt;
 
+    // Claimed without a verified workout behind it: no XP, can be claimed again with proof
+    private Boolean revoked;
+
     @PrePersist
     void onCreate() {
         if (completedAt == null) {
@@ -40,4 +43,7 @@ public class ChallengeCompletion {
     public void setXpEarned(int xpEarned) { this.xpEarned = xpEarned; }
 
     public LocalDateTime getCompletedAt() { return completedAt; }
+
+    public boolean isRevoked() { return revoked != null && revoked; }
+    public void setRevoked(Boolean revoked) { this.revoked = revoked; }
 }

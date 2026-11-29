@@ -10,4 +10,6 @@ public interface ChallengeCompletionRepository extends JpaRepository<ChallengeCo
     List<ChallengeCompletion> findByUserId(Long userId);
 
     boolean existsByUserIdAndChallengeId(Long userId, Long challengeId);
+
+    java.util.Optional<ChallengeCompletion> findFirstByUserIdAndChallengeId(Long userId, Long challengeId);
 }
