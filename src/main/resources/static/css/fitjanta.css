@@ -1126,3 +1126,7 @@ body::before {
 .made-by b { font-family: var(--fj-font-display); color: var(--fj-gold-light); letter-spacing: .06em; font-weight: 700; }
 .made-by i { color: var(--fj-gold); font-size: .7rem; }
 .made-by .mb-line { flex: 1; max-width: 60px; height: 1px; background: linear-gradient(90deg, transparent, rgba(212, 175, 55, .5), transparent); }
+
+/* Bumper-plate logo: round, lifts and spins a little on hover */
+.brand img, .logo-plate { border-radius: 50% !important; box-shadow: 0 8px 22px -8px rgba(212, 175, 55, .55), 0 0 0 1px rgba(212, 175, 55, .25); transition: transform .6s cubic-bezier(.2, .9, .3, 1.2); }
+.brand:hover img, .logo-plate:hover { transform: rotate(-24deg) scale(1.06); }

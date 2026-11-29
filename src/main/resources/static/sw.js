@@ -1,6 +1,6 @@
 /* FitJanta service worker: makes the app installable and loads the
    app shell fast. API calls always go to the network (live data). */
-const CACHE = "fitjanta-v2";
+const CACHE = "fitjanta-v3";
 const SHELL = [
     "index.html", "login.html", "home.html", "offline.html",
     "css/fitjanta.css", "js/fitjanta.js", "js/coach-content.js",
