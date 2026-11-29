@@ -76,8 +76,18 @@ const FJ = (() => {
         let data = null;
         try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
 
+        // A web page instead of data (e.g. a hosting "too many requests" or security check)
+        const looksLikePage = typeof data === "string" && /^\s*<(!doctype|html)/i.test(data);
+        if (looksLikePage || response.status === 429 || response.status === 503 && !(data && data.message)) {
+            const err = new Error(response.status === 429 || looksLikePage
+                ? "FitJanta's server is busy right now. Please try again in a minute."
+                : "FitJanta is waking up. Please try again in a few seconds.");
+            err.status = response.status || 503;
+            throw err;
+        }
+
         if (!response.ok) {
-            const message = (data && data.message) || (typeof data === "string" && data) || "Something went wrong.";
+            const message = (data && data.message) || (typeof data === "string" && data.length < 300 && data) || "Something went wrong.";
             const err = new Error(message);
             err.status = response.status;
             throw err;
