@@ -58,6 +58,12 @@
 
     <!-- CBUM diet -->
     <div class="royal-divider"><i class="bi bi-gem"></i></div>
+    <div class="section-title mt-0"><h2><i class="bi bi-bullseye text-gold me-1"></i> Clean form with CBUM</h2></div>
+    <p class="small text-muted mt-n2 mb-2">Exercise technique from Chris Bumstead's official channel. Pick a muscle.</p>
+    <div class="chip-scroll mb-2" id="formChips"></div>
+    <section class="video-row" id="cbumForm"></section>
+
+    <div class="royal-divider"><i class="bi bi-gem"></i></div>
     <div class="section-title mt-0"><h2><i class="bi bi-egg-fried text-gold me-1"></i> CBUM's muscle-building diet</h2></div>
     <p class="small text-muted mt-n2 mb-3">How he eats to grow, summarised from his own videos. Tap <i class="bi bi-play-circle"></i> to watch the source.</p>
     <section id="dietPrinciples"></section>
@@ -102,6 +108,19 @@
     $("cbumClips").innerHTML = FJ_COACH.CBUM_CLIPS.map(FJ_VIDEO.card).join("");
     $("cbumNutrition").innerHTML = FJ_COACH.CBUM_NUTRITION.map(FJ_VIDEO.card).join("");
     $("cbumTraining").innerHTML = FJ_COACH.CBUM_TRAINING.map(FJ_VIDEO.card).join("");
+
+    // Clean-form videos filtered by muscle
+    const MUSCLES = ["All", ...new Set(FJ_COACH.CBUM_FORM.map(v => v.muscle))];
+    let muscle = "All";
+    function renderForm() {
+        $("formChips").innerHTML = MUSCLES.map(m => `<button class="chip ${m === muscle ? "active" : ""}" data-muscle="${m}">${m}</button>`).join("");
+        $("cbumForm").innerHTML = FJ_COACH.CBUM_FORM.filter(v => muscle === "All" || v.muscle === muscle).map(FJ_VIDEO.card).join("");
+    }
+    $("formChips").addEventListener("click", e => {
+        const b = e.target.closest("[data-muscle]");
+        if (b) { muscle = b.dataset.muscle; renderForm(); }
+    });
+    renderForm();
     $("dietPrinciples").innerHTML = FJ_COACH.CBUM_DIET_PRINCIPLES.map(t => `
         <div class="tip-card">
             <span class="tip-ico"><i class="bi ${t.icon}"></i></span>

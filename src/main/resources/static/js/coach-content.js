@@ -42,6 +42,19 @@ const FJ_COACH = (() => {
         { id: "JI9V8ZftzFA", title: "Brutal High Volume Leg Workout", by: CBUM }
     ];
 
+    // CBUM clean-form exercise videos (official channel), by muscle
+    const CBUM_FORM = [
+        { id: "x7RcUWS7p58", title: "Perfect Bench Press Form", by: CBUM, muscle: "Chest" },
+        { id: "ynbS3UZT2O8", title: "This Chest Workout Won Me 6 Olympias", by: CBUM, muscle: "Chest" },
+        { id: "ZQPVYJc1cpM", title: "This Back Workout Won Me 6 Olympias", by: CBUM, muscle: "Back" },
+        { id: "rRd-lDTANO4", title: "Training Shoulders with Hany Rambod", by: CBUM, muscle: "Shoulders" },
+        { id: "30owVlZZEf8", title: "My Favourite 3 Exercises for Massive Triceps", by: CBUM, muscle: "Arms" },
+        { id: "iF_WM501fDE", title: "Get Huge Arms", by: CBUM, muscle: "Arms" },
+        { id: "SDAVyMuPah0", title: "Killer Leg Day: Full Workout", by: CBUM, muscle: "Legs" },
+        { id: "JRaK8SZ3Ut8", title: "Understanding Progressive Overload", by: CBUM, muscle: "Basics" },
+        { id: "9id-WOwoZl0", title: "Training Tips for the Young Guys", by: CBUM, muscle: "Basics" }
+    ];
+
     // Science-based coaching, per goal
     const GOAL_VIDEOS = {
         BUILD_MUSCLE: [
@@ -127,11 +140,11 @@ const FJ_COACH = (() => {
     }
 
     function find(id) {
-        const all = [...CBUM_CLIPS, ...CBUM_NUTRITION, ...CBUM_TRAINING, ...Object.values(GOAL_VIDEOS).flat()];
+        const all = [...CBUM_CLIPS, ...CBUM_NUTRITION, ...CBUM_TRAINING, ...CBUM_FORM, ...Object.values(GOAL_VIDEOS).flat()];
         return all.find(v => v.id === id);
     }
 
-    return { CBUM_CLIPS, CBUM_NUTRITION, CBUM_TRAINING, GOAL_VIDEOS, CBUM_DIET_PRINCIPLES, GOAL_TIPS, thumb, find };
+    return { CBUM_CLIPS, CBUM_NUTRITION, CBUM_TRAINING, CBUM_FORM, GOAL_VIDEOS, CBUM_DIET_PRINCIPLES, GOAL_TIPS, thumb, find };
 })();
 
 /* Shared video player (YouTube privacy-enhanced embed in a modal) */

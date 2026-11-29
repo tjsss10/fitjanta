@@ -1119,3 +1119,10 @@ body::before {
 
 /* Buttons inside empty states keep normal icon size */
 .empty-state .btn i { font-size: 1em; display: inline; margin: 0 .25rem 0 0; opacity: 1; }
+
+/* Maker credit */
+.made-by { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 28px 0 8px;
+    font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--fj-muted); }
+.made-by b { font-family: var(--fj-font-display); color: var(--fj-gold-light); letter-spacing: .06em; font-weight: 700; }
+.made-by i { color: var(--fj-gold); font-size: .7rem; }
+.made-by .mb-line { flex: 1; max-width: 60px; height: 1px; background: linear-gradient(90deg, transparent, rgba(212, 175, 55, .5), transparent); }

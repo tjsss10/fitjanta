@@ -590,6 +590,16 @@ const FJ = (() => {
     // the user taps something (the free server sleeps when nobody uses it).
     try { fetch(API_BASE + "/api/auth/status", { cache: "no-store" }).catch(() => {}); } catch (e) { /* ignore */ }
 
+    // Maker credit at the end of every page
+    function addCredit() {
+        if (document.querySelector(".made-by")) return;
+        const host = document.querySelector("main.app-shell, main.auth-hero, main") || document.body;
+        host.insertAdjacentHTML("beforeend",
+            `<footer class="made-by"><span class="mb-line"></span><span>Built with <i class="bi bi-heart-fill"></i> by <b>Tejas Gavhane</b></span><span class="mb-line"></span></footer>`);
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addCredit);
+    else addCredit();
+
     // Installable app (PWA): register the service worker on secure origins
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
         window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* optional */ }));
