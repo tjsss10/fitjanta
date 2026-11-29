@@ -8,4 +8,8 @@ import java.util.List;
 public interface FoodLogRepository extends JpaRepository<FoodLog, Long> {
 
     List<FoodLog> findByUserIdAndLogDateOrderByIdAsc(Long userId, String logDate);
+
+    boolean existsByUserIdAndHealthScoreGreaterThanEqual(Long userId, int score);
+
+    List<FoodLog> findTop60ByUserIdOrderByIdDesc(Long userId);
 }

@@ -35,10 +35,16 @@ public class PostController {
     private final CommentRepository commentRepository;
     private final ImageStorageService images;
     private final com.fitjanta.repository.PostLikeRepository likeRepository;
+    private final com.fitjanta.repository.SavedPostRepository savedRepository;
+    private final com.fitjanta.repository.FollowRepository followRepository;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
                           CommentRepository commentRepository, ImageStorageService images,
-                          com.fitjanta.repository.PostLikeRepository likeRepository) {
+                          com.fitjanta.repository.PostLikeRepository likeRepository,
+                          com.fitjanta.repository.SavedPostRepository savedRepository,
+                          com.fitjanta.repository.FollowRepository followRepository) {
+        this.savedRepository = savedRepository;
+        this.followRepository = followRepository;
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.commentRepository = commentRepository;
@@ -98,7 +104,7 @@ public class PostController {
     public record PostView(Long id, Long userId, String userName, String userCity, String userAvatar, int userLevel,
                            String caption, String imageUrl, LocalDateTime createdAt,
                            long commentCount, List<CommentView> latestComments,
-                           long likeCount, boolean likedByMe) {
+                           long likeCount, boolean likedByMe, boolean savedByMe) {
     }
 
     public record CommentRequest(Long userId, String text) {
@@ -137,10 +143,53 @@ public class PostController {
         return ResponseEntity.ok(views(List.of(post), userId).get(0));
     }
 
-    // Community feed, newest first (viewerId marks the posts this user liked)
+    // Community feed, newest first (viewerId marks the posts this user liked / saved).
+    // scope=following shows only people the viewer follows (and their own posts).
     @GetMapping
-    public List<PostView> feed(@RequestParam(required = false) Long viewerId) {
-        return views(postRepository.findAllByOrderByIdDesc(), viewerId);
+    public List<PostView> feed(@RequestParam(required = false) Long viewerId,
+                               @RequestParam(required = false) String scope) {
+        List<Post> posts = postRepository.findAllByOrderByIdDesc();
+        if ("following".equalsIgnoreCase(scope) && viewerId != null) {
+            Set<Long> ids = new HashSet<>(followRepository.followingIds(viewerId));
+            ids.add(viewerId);
+            posts = posts.stream().filter(p -> ids.contains(p.getUserId())).toList();
+        }
+        return views(posts, viewerId);
+    }
+
+    // Save / unsave a post (bookmark, private)
+    @PostMapping("/{postId}/save")
+    public ResponseEntity<?> toggleSave(@PathVariable Long postId, @RequestBody LikeRequest req) {
+        if (req == null || req.userId() == null || !userRepository.existsById(req.userId())) {
+            return error("Please log in again.");
+        }
+        if (!postRepository.existsById(postId)) {
+            return ResponseEntity.status(404).body(Map.of("message", "This post was deleted."));
+        }
+        Optional<com.fitjanta.model.SavedPost> existing = savedRepository.findByPostIdAndUserId(postId, req.userId());
+        if (existing.isPresent()) {
+            savedRepository.delete(existing.get());
+            return ResponseEntity.ok(Map.of("saved", false));
+        }
+        com.fitjanta.model.SavedPost s = new com.fitjanta.model.SavedPost();
+        s.setPostId(postId);
+        s.setUserId(req.userId());
+        try {
+            savedRepository.save(s);
+        } catch (org.springframework.dao.DataIntegrityViolationException already) {
+            // saved twice quickly
+        }
+        return ResponseEntity.ok(Map.of("saved", true));
+    }
+
+    // Posts a user saved (only they can see this)
+    @GetMapping("/saved/{userId}")
+    public List<PostView> saved(@PathVariable Long userId) {
+        List<Long> ids = savedRepository.findByUserIdOrderByIdDesc(userId).stream()
+                .map(com.fitjanta.model.SavedPost::getPostId).toList();
+        Map<Long, Post> byId = postRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Post::getId, Function.identity()));
+        return views(ids.stream().map(byId::get).filter(Objects::nonNull).toList(), userId);
     }
 
     @GetMapping("/{id}")
@@ -165,6 +214,7 @@ public class PostController {
         images.delete(post.get().getImagePath());
         commentRepository.deleteByPostId(id);
         likeRepository.deleteByPostId(id);
+        savedRepository.deleteByPostId(id);
         postRepository.deleteById(id);
         return ResponseEntity.ok(Map.of("deleted", id));
     }
@@ -234,6 +284,7 @@ public class PostController {
             likeCounts.put((Long) row[0], (Long) row[1]);
         }
         Set<Long> likedByViewer = viewerId == null ? Set.of() : new HashSet<>(likeRepository.likedPostIds(viewerId, postIds));
+        Set<Long> savedByViewer = viewerId == null ? Set.of() : new HashSet<>(savedRepository.savedPostIds(viewerId, postIds));
         Map<Long, List<Comment>> commentsByPost = commentRepository.findByPostIdIn(postIds).stream()
                 .collect(Collectors.groupingBy(Comment::getPostId));
 
@@ -256,7 +307,8 @@ public class PostController {
                     u == null ? 1 : Math.max(1, u.getLevel()),
                     p.getCaption(), p.getImagePath(), p.getCreatedAt(),
                     counts.getOrDefault(p.getId(), 0L), latest,
-                    likeCounts.getOrDefault(p.getId(), 0L), likedByViewer.contains(p.getId()));
+                    likeCounts.getOrDefault(p.getId(), 0L), likedByViewer.contains(p.getId()),
+                    savedByViewer.contains(p.getId()));
         }).toList();
     }
 

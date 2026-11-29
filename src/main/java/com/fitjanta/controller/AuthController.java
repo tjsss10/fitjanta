@@ -88,6 +88,11 @@ public class AuthController {
                 // Local development only (config/application.properties): show the code on screen
                 result.put("devCode", code);
                 System.out.println("FitJanta (local test): reset code for " + user.getEmail() + " is " + code);
+            } else if (!sent) {
+                // Don't tell the user "sent" when the email service failed
+                codeRepository.delete(reset);
+                return ResponseEntity.status(502).body(Map.of("message",
+                        "We couldn't send the email right now. Please try again in a minute."));
             }
         }
         return ResponseEntity.ok(result);

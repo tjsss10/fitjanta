@@ -54,6 +54,9 @@ public class User {
     // Whether other users can see this user on the map
     private Boolean shareLocation;
 
+    // Show meals logged with Food AI on the public profile
+    private Boolean shareMeals;
+
     // ---- Body profile (used to calculate calorie & macro targets) ----
     // LOSE_FAT, BUILD_MUSCLE, STRENGTH, MAINTAIN
     @Column(length = 20)
@@ -150,6 +153,9 @@ public class User {
 
     public boolean isShareLocation() { return shareLocation == null || shareLocation; }
     public void setShareLocation(Boolean shareLocation) { this.shareLocation = shareLocation; }
+
+    public boolean isShareMeals() { return shareMeals == null || shareMeals; }
+    public void setShareMeals(Boolean shareMeals) { this.shareMeals = shareMeals; }
 
     public String getGoal() { return goal == null ? "MAINTAIN" : goal; }
     public void setGoal(String goal) { this.goal = goal; }

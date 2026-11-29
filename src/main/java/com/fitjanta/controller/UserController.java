@@ -241,7 +241,7 @@ public class UserController {
 
     public record ProfileUpdate(String name, String bio, String city, String phone, Integer calorieGoal,
                                 String goal, String sex, Integer age, Double heightCm, Double weightKg,
-                                String activityLevel, Boolean autoCalories) {
+                                String activityLevel, Boolean autoCalories, Boolean shareMeals) {
     }
 
     // Register new user
@@ -346,6 +346,7 @@ public class UserController {
         if (update.bio() != null) user.setBio(update.bio().trim().length() > 300 ? update.bio().trim().substring(0, 300) : update.bio().trim());
         if (update.city() != null) user.setCity(update.city().trim());
         if (update.phone() != null) user.setPhone(update.phone().trim());
+        if (update.shareMeals() != null) user.setShareMeals(update.shareMeals());
         if (update.calorieGoal() != null) {
             if (update.calorieGoal() < 1000 || update.calorieGoal() > 5000) {
                 return error("Daily calorie goal should be between 1000 and 5000 kcal.");

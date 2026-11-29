@@ -12,4 +12,6 @@ public interface ActivityRepository extends JpaRepository<Activity, Long> {
     List<Activity> findByUserIdOrderByIdDesc(Long userId);
 
     List<Activity> findByUserIdAndDate(Long userId, String date);
+
+    boolean existsByPhotoHash(String photoHash);
 }

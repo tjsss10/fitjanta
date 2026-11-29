@@ -24,91 +24,64 @@
 <main class="app-shell">
 
     <header class="app-topbar">
-        <h1 class="title flex-grow-1">Profile</h1>
-        <a href="qr.html" class="icon-btn" aria-label="Share app QR"><i class="bi bi-qr-code"></i></a>
-        <div class="dropdown">
-            <button class="icon-btn" data-bs-toggle="dropdown" aria-label="Menu"><i class="bi bi-gear"></i></button>
-            <ul class="dropdown-menu dropdown-menu-end">
-                <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editModal"><i class="bi bi-pencil me-2"></i>Edit profile</button></li>
-                <li><a class="dropdown-item" href="avatar.html"><i class="bi bi-person-bounding-box me-2"></i>Create avatar</a></li>
-                <li><label class="dropdown-item" for="avatarInput" style="cursor:pointer"><i class="bi bi-camera me-2"></i>Upload own photo</label></li>
-                <li><button class="dropdown-item" id="removePhoto"><i class="bi bi-person-x me-2"></i>Remove photo</button></li>
-                <li><a class="dropdown-item" href="map.html"><i class="bi bi-map me-2"></i>Live map</a></li>
-                <li><a class="dropdown-item" href="challenges.html"><i class="bi bi-flag me-2"></i>Challenges</a></li>
-                <li><a class="dropdown-item" href="leaderboard.html"><i class="bi bi-trophy me-2"></i>Leaderboard</a></li>
-                <li><a class="dropdown-item" href="credits.html"><i class="bi bi-info-circle me-2"></i>Credits &amp; health notice</a></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><button class="dropdown-item text-danger" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Log out</button></li>
-            </ul>
-        </div>
+        <h1 class="title flex-grow-1 text-truncate" id="topName">Profile</h1>
+        <a href="new-post.html" class="icon-btn" aria-label="New post"><i class="bi bi-plus-square"></i></a>
+        <button class="icon-btn" data-bs-toggle="offcanvas" data-bs-target="#planSheet" aria-label="Your plan and settings"><i class="bi bi-list"></i></button>
     </header>
 
-    <!-- Identity -->
-    <section class="text-center reveal d1">
-        <label class="avatar-edit mb-3" id="avatarEdit" for="avatarInput" title="Change profile photo">
-            <span id="bigAvatar"></span>
-            <span class="cam"><i class="bi bi-camera-fill"></i></span>
-        </label>
-        <input type="file" id="avatarInput" accept="image/*" class="d-none">
-        <div class="mb-2"><span class="badge rounded-pill tint-amber px-3 py-2 d-none" id="rankBadge"></span></div>
-        <h2 class="fw-800 mb-0" id="pName">&nbsp;</h2>
-        <div class="text-muted small" id="pMeta"></div>
-        <p class="mt-2 mb-0 px-3" id="pBio"></p>
-        <div class="mt-2"><span class="goal-badge d-none" id="goalBadge"></span></div>
-        <div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">
-            <a href="avatar.html" class="btn btn-grad btn-sm px-3"><i class="bi bi-person-bounding-box me-1"></i>Create avatar</a>
-            <label for="avatarInput" class="btn btn-ghost btn-sm px-3 mb-0"><i class="bi bi-camera me-1"></i>Upload photo</label>
-            <button class="btn btn-ghost btn-sm px-3" data-bs-toggle="modal" data-bs-target="#editModal"><i class="bi bi-pencil me-1"></i>Edit</button>
-        </div>
-    </section>
-
-    <!-- Stats -->
-    <section class="fj-card mt-4 reveal d2">
-        <div class="row text-center g-0">
-            <div class="col"><div class="fs-4 fw-800 text-grad" id="sLevel">1</div><div class="small text-muted">Level</div></div>
-            <div class="col border-start" style="border-color:var(--fj-border)!important"><div class="fs-4 fw-800" id="sXp">0</div><div class="small text-muted">XP</div></div>
-            <div class="col border-start" style="border-color:var(--fj-border)!important"><div class="fs-4 fw-800"><i class="bi bi-fire text-orange"></i><span id="sStreak">0</span></div><div class="small text-muted">Streak</div></div>
-            <div class="col border-start" style="border-color:var(--fj-border)!important"><div class="fs-4 fw-800" id="sPosts">0</div><div class="small text-muted">Posts</div></div>
-        </div>
-        <div class="mt-3">
-            <div class="d-flex justify-content-between small fw-semibold mb-1"><span>Progress to level <span id="nextLvl">2</span></span><span class="text-muted"><span id="xpInto">0</span>/100 XP</span></div>
-            <div class="progress"><div class="progress-bar bar-grad" id="xpBar" style="width:0%"></div></div>
-        </div>
-        <div class="d-flex justify-content-between small mt-3 pt-3 border-top" style="border-color:var(--fj-border)!important">
-            <span class="text-muted"><i class="bi bi-bullseye me-1"></i>Daily goal <span class="text-white fw-bold" id="sGoal">2,000</span> kcal</span>
-            <span class="text-muted"><i class="bi bi-heart-pulse me-1"></i><span class="text-white fw-bold" id="sWorkouts">0</span> workouts</span>
-        </div>
-    </section>
-
-    <!-- Personal targets -->
-    <section class="fj-card mt-3 reveal d2" id="targetsCard">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <div class="small-caps">Your daily targets</div>
-            <button class="btn btn-link btn-sm p-0 text-gold text-decoration-none fw-semibold" data-bs-toggle="modal" data-bs-target="#editModal">Body profile <i class="bi bi-chevron-right"></i></button>
-        </div>
-        <div id="targetsBody"><div class="skeleton" style="height:80px"></div></div>
-    </section>
-
-    <!-- Settings -->
-    <section class="fj-card flat mt-3 reveal d3">
-        <div class="setting-row">
-            <span><i class="bi bi-volume-up me-2 text-gold"></i>Sound effects</span>
-            <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="soundToggle" data-sound="none" aria-label="Sound effects"></div>
-        </div>
-        <a class="setting-row text-decoration-none text-reset" href="coach.html"><span><i class="bi bi-play-btn me-2 text-gold"></i>Coach videos &amp; diet tips</span><i class="bi bi-chevron-right text-muted"></i></a>
-        <a class="setting-row text-decoration-none text-reset" href="forgot.html"><span><i class="bi bi-key me-2 text-gold"></i>Change password</span><i class="bi bi-chevron-right text-muted"></i></a>
-    </section>
-
-    <!-- Tabs -->
-    <ul class="nav nav-pills nav-fill mt-4 p-1 rounded-4 reveal d3" style="background:var(--fj-surface)" role="tablist">
-        <li class="nav-item"><button class="nav-link active rounded-4 fw-bold" data-bs-toggle="pill" data-bs-target="#tabPosts"><i class="bi bi-grid-3x3-gap me-1"></i>Posts</button></li>
-        <li class="nav-item"><button class="nav-link rounded-4 fw-bold" data-bs-toggle="pill" data-bs-target="#tabWorkouts"><i class="bi bi-activity me-1"></i>Workouts</button></li>
-    </ul>
-    <div class="tab-content mt-3 reveal d4">
-        <div class="tab-pane fade show active" id="tabPosts"><div id="postGrid"><div class="skeleton" style="height:120px"></div></div></div>
-        <div class="tab-pane fade" id="tabWorkouts"><div id="workoutList"></div></div>
-    </div>
+    <input type="file" id="avatarInput" accept="image/*" class="d-none">
+    <div id="igProfile"></div>
 </main>
+
+<!-- Plan & settings sheet -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="planSheet" style="background:var(--fj-bg);border-left:1px solid var(--fj-border);max-width:420px">
+    <div class="offcanvas-header">
+        <h5 class="offcanvas-title fw-800 fj-display">Plan &amp; settings</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body pt-0">
+        <section class="fj-card fj-card-grad mb-3">
+            <div class="d-flex justify-content-between align-items-end">
+                <div><div class="small-caps" style="color:var(--fj-gold-light)">Level <span id="sLevel">1</span></div>
+                    <div class="fs-3 fw-800"><span id="sXp">0</span> <small class="fs-6">verified XP</small></div></div>
+                <span class="badge rounded-pill tint-amber px-3 py-2" id="rankBadge">Rank -</span>
+            </div>
+            <div class="progress mt-3" style="height:8px"><div class="progress-bar bar-grad" id="xpBar" style="width:0%"></div></div>
+            <div class="small mt-2" style="color:#D9D2C3"><span id="xpInto">0</span>/100 XP to level <span id="nextLvl">2</span> · XP only comes from proven workouts.</div>
+        </section>
+
+        <section class="fj-card mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="small-caps">Your daily targets</div>
+                <button class="btn btn-link btn-sm p-0 text-gold text-decoration-none fw-semibold" data-bs-toggle="modal" data-bs-target="#editModal">Body profile <i class="bi bi-chevron-right"></i></button>
+            </div>
+            <div id="targetsBody"><div class="skeleton" style="height:80px"></div></div>
+        </section>
+
+        <section class="fj-card flat">
+            <div class="setting-row">
+                <span><i class="bi bi-volume-up me-2 text-gold"></i>Sound effects</span>
+                <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="soundToggle" aria-label="Sound effects"></div>
+            </div>
+            <div class="setting-row">
+                <span><i class="bi bi-egg-fried me-2 text-gold"></i>Show my meals on my profile</span>
+                <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="mealsToggle" aria-label="Share meals"></div>
+            </div>
+            <a class="setting-row text-decoration-none text-reset" href="avatar.html"><span><i class="bi bi-person-bounding-box me-2 text-gold"></i>Create avatar</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <label class="setting-row mb-0" for="avatarInput" style="cursor:pointer"><span><i class="bi bi-camera me-2 text-gold"></i>Upload own photo</span><i class="bi bi-chevron-right text-muted"></i></label>
+            <a class="setting-row text-decoration-none text-reset" href="activity.html"><span><i class="bi bi-patch-check me-2 text-gold"></i>Start a verified workout</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <a class="setting-row text-decoration-none text-reset" href="challenges.html"><span><i class="bi bi-flag me-2 text-gold"></i>Challenges</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <a class="setting-row text-decoration-none text-reset" href="leaderboard.html"><span><i class="bi bi-trophy me-2 text-gold"></i>Leaderboard</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <a class="setting-row text-decoration-none text-reset" href="map.html"><span><i class="bi bi-map me-2 text-gold"></i>Live map</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <a class="setting-row text-decoration-none text-reset" href="coach.html"><span><i class="bi bi-play-btn me-2 text-gold"></i>Coach videos &amp; diet tips</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <a class="setting-row text-decoration-none text-reset" href="qr.html"><span><i class="bi bi-qr-code me-2 text-gold"></i>Share app QR</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <a class="setting-row text-decoration-none text-reset" href="forgot.html"><span><i class="bi bi-key me-2 text-gold"></i>Change password</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <a class="setting-row text-decoration-none text-reset" href="credits.html"><span><i class="bi bi-info-circle me-2 text-gold"></i>Credits &amp; health notice</span><i class="bi bi-chevron-right text-muted"></i></a>
+            <button class="setting-row w-100 bg-transparent border-0 text-start" id="removePhoto" style="color:inherit"><span><i class="bi bi-person-x me-2 text-gold"></i>Remove profile photo</span></button>
+            <button class="setting-row w-100 bg-transparent border-0 text-start text-danger" id="logoutBtn"><span><i class="bi bi-box-arrow-right me-2"></i>Log out</span></button>
+        </section>
+    </div>
+</div>
 
 <!-- Edit profile modal -->
 <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
@@ -171,36 +144,21 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/fitjanta.js"></script>
+<script src="js/profile-view.js"></script>
 <script>
     let me = FJ.requireUser();
     FJ.nav("profile");
     const $ = id => document.getElementById(id);
 
-    function renderUser(u, s) {
-        $("bigAvatar").innerHTML = FJ.avatarOf(u, 104, true);
-        $("removePhoto").parentElement.classList.toggle("d-none", !u.avatarUrl);
-        $("pName").textContent = u.name;
-        $("pMeta").innerHTML = [u.city ? `<i class="bi bi-geo-alt"></i> ${FJ.esc(u.city)}` : "", FJ.esc(u.email)].filter(Boolean).join(" · ");
-        $("pBio").textContent = u.bio || "Add a bio so the crew knows what you're training for 💪";
-        $("pBio").classList.toggle("text-muted", !u.bio);
-        const g = FJ.GOALS[u.goal] || FJ.GOALS.MAINTAIN;
-        $("goalBadge").innerHTML = `<i class="bi ${g.icon} me-1"></i>${FJ.esc(g.label)}`;
-        $("goalBadge").classList.remove("d-none");
-        if (s) {
-            $("sLevel").textContent = s.level;
-            FJ.countUp($("sXp"), s.xp);
-            $("sStreak").textContent = s.streak;
-            $("sPosts").textContent = s.postsCount;
-            $("nextLvl").textContent = s.level + 1;
-            $("xpInto").textContent = s.xpIntoLevel;
-            setTimeout(() => $("xpBar").style.width = s.xpIntoLevel + "%", 120);
-            $("sGoal").textContent = FJ.fmt(s.calorieGoal);
-            $("sWorkouts").textContent = s.totalWorkouts;
-            const medal = s.rank === 1 ? "🥇" : s.rank === 2 ? "🥈" : s.rank === 3 ? "🥉" : "#" + s.rank;
-            $("rankBadge").innerHTML = `<i class="bi bi-trophy-fill me-1"></i>Rank ${medal} on FitJanta`;
-            $("rankBadge").classList.remove("d-none");
-            renderTargets(s.targets);
-        }
+    function renderStats(s) {
+        $("sLevel").textContent = s.level;
+        FJ.countUp($("sXp"), s.xp);
+        $("nextLvl").textContent = s.level + 1;
+        $("xpInto").textContent = s.xpIntoLevel;
+        setTimeout(() => $("xpBar").style.width = s.xpIntoLevel + "%", 150);
+        const medal = s.rank === 1 ? "🥇" : s.rank === 2 ? "🥈" : s.rank === 3 ? "🥉" : "#" + s.rank;
+        $("rankBadge").innerHTML = `<i class="bi bi-trophy-fill me-1"></i>Rank ${medal}`;
+        renderTargets(s.targets);
     }
 
     function renderTargets(t) {
@@ -226,20 +184,18 @@
     $("avatarInput").addEventListener("change", async () => {
         const file = $("avatarInput").files[0];
         if (!file) return;
-        const wrap = $("avatarEdit");
-        wrap.classList.add("uploading");
+        FJ.toast("Uploading photo…");
         try {
             const blob = await FJ.compressImage(file, 640, 0.88);
             const form = new FormData();
             form.append("image", blob, "avatar.jpg");
             me = await FJ.api(`/api/users/${me.id}/avatar`, { method: "POST", form });
             FJ.setUser(me);
-            renderUser(me);
             FJ.toast("Profile photo updated", "success");
+            load();
         } catch (e) {
             FJ.toast(e.message, "error");
         } finally {
-            wrap.classList.remove("uploading");
             $("avatarInput").value = "";
         }
     });
@@ -249,40 +205,44 @@
         try {
             me = await FJ.api(`/api/users/${me.id}/avatar`, { method: "DELETE" });
             FJ.setUser(me);
-            renderUser(me);
             FJ.toast("Photo removed", "success");
+            load();
         } catch (e) { FJ.toast(e.message, "error"); }
     });
 
     async function load() {
-        renderUser(me);
+        $("topName").textContent = me.name || "Profile";
         try {
             const s = await FJ.api(`/api/users/${me.id}/summary`);
             me = s.user;
             FJ.setUser(me);
-            renderUser(me, s);
+            $("topName").textContent = me.name;
+            renderStats(s);
         } catch (e) { FJ.toast(e.message, "error"); }
-
+        const tab = (location.hash || "").replace("#", "");
         try {
-            const posts = await FJ.api(`/api/posts/user/${me.id}`);
-            $("postGrid").innerHTML = posts.length
-                ? `<div class="post-grid">${posts.map(p => `<a href="feed.html#post-${p.id}"><img src="${FJ.esc(p.imageUrl)}" alt="" loading="lazy"></a>`).join("")}</div>`
-                : `<div class="fj-card flat empty-state"><i class="bi bi-camera"></i><div class="fw-bold text-white">No posts yet</div>
-                   <a href="new-post.html" class="btn btn-grad btn-sm mt-3 px-3">Share your first photo</a></div>`;
-        } catch (e) { /* ignore */ }
-
-        try {
-            const acts = await FJ.api(`/api/activities/user/${me.id}`);
-            $("workoutList").innerHTML = acts.length ? acts.slice(0, 30).map(a => {
-                const m = FJ.activityMeta(a.type);
-                return `<div class="list-tile"><span class="lt-icon ${m.tint}"><i class="bi ${m.icon}"></i></span>
-                    <span class="lt-body"><span class="lt-title d-block">${FJ.esc(a.type)}</span>
-                    <span class="lt-sub">${a.distance ? a.distance + " km · " : ""}${a.duration} min${a.date ? " · " + FJ.esc(a.date) : ""}</span></span>
-                    <span class="lt-end">${FJ.fmt(a.calories)}<span class="d-block small text-muted fw-semibold">kcal</span></span></div>`;
-            }).join("") : `<div class="fj-card flat empty-state"><i class="bi bi-activity"></i><div class="fw-bold text-white">No workouts yet</div>
-                   <a href="activity.html" class="btn btn-grad btn-sm mt-3 px-3">Log a workout</a></div>`;
-        } catch (e) { /* ignore */ }
+            await FJ_PROFILE.render($("igProfile"), me.id, { tab: ["posts", "workouts", "meals", "saved"].includes(tab) ? tab : "posts" });
+        } catch (e) {
+            $("igProfile").innerHTML = `<div class="alert alert-danger">${FJ.esc(e.message)}</div>`;
+        }
     }
+
+    document.addEventListener("click", e => {
+        if (e.target.closest("[data-open-plan]")) {
+            e.preventDefault();
+            bootstrap.Offcanvas.getOrCreateInstance($("planSheet")).show();
+        }
+    });
+
+    $("mealsToggle").checked = me.shareMeals !== false;
+    $("mealsToggle").addEventListener("change", async () => {
+        try {
+            me = await FJ.api(`/api/users/${me.id}`, { method: "PUT", body: { shareMeals: $("mealsToggle").checked } });
+            FJ.setUser(me);
+            FJ.toast($("mealsToggle").checked ? "Your meals are visible on your profile" : "Your meals are now private", "success");
+            FJ_PROFILE.reloadTab("meals");
+        } catch (e) { FJ.toast(e.message, "error"); $("mealsToggle").checked = !$("mealsToggle").checked; }
+    });
 
     // Edit modal
     $("editModal").addEventListener("show.bs.modal", () => {
@@ -311,6 +271,7 @@
 
     $("soundToggle").checked = FJ.sound.enabled();
     $("soundToggle").addEventListener("change", () => {
+        if (!$("soundToggle").checked) FJ.sound.play("toggle");
         FJ.sound.setEnabled($("soundToggle").checked);
         if ($("soundToggle").checked) FJ.sound.play("success");
     });

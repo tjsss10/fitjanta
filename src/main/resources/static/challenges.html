@@ -29,6 +29,7 @@
         <a href="leaderboard.html" class="icon-btn" aria-label="Leaderboard"><i class="bi bi-trophy"></i></a>
     </header>
 
+    <p class="small text-muted reveal d1"><i class="bi bi-shield-check text-gold me-1"></i>A challenge can only be claimed after a <a href="activity.html" class="text-gold">verified workout</a> (GPS or photo) meets its target.</p>
     <section class="fj-card fj-card-grad reveal d1">
         <div class="d-flex align-items-center gap-3">
             <div class="ring ring-sm" id="ring" style="--color:#fff;--value:0">
@@ -97,7 +98,7 @@
                     </div>
                 </div>
                 <button class="btn ${isDone ? "btn-ghost" : "btn-grad"} w-100 mt-3 py-2" data-complete="${c.id}" ${isDone ? "disabled" : ""}>
-                    ${isDone ? '<i class="bi bi-check2-all me-1"></i>Completed' : '<i class="bi bi-flag-fill me-1"></i>Mark as completed'}
+                    ${isDone ? '<i class="bi bi-check2-all me-1"></i>Completed' : '<i class="bi bi-patch-check me-1"></i>Claim with proof'}
                 </button>
             </div>`;
         }).join("") : `<div class="fj-card flat empty-state"><i class="bi bi-flag"></i><div class="fw-bold text-white">Nothing here</div></div>`;

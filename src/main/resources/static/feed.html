@@ -40,6 +40,11 @@
         <span class="icon-btn" style="background:var(--fj-grad);border:0"><i class="bi bi-camera-fill"></i></span>
     </a>
 
+    <div class="feed-switch reveal d1" role="tablist">
+        <button class="active" data-scope="all" role="tab"><i class="bi bi-stars me-1"></i>For you</button>
+        <button data-scope="following" role="tab"><i class="bi bi-people me-1"></i>Following</button>
+    </div>
+
     <section id="feed">
         <div class="skeleton mb-3" style="height:480px"></div>
         <div class="skeleton" style="height:480px"></div>
@@ -116,7 +121,7 @@
             <div class="post-actions">
                 <button class="pa-btn like-btn ${p.likedByMe ? "liked" : ""}" data-like="${p.id}" data-sound="none" aria-label="Like" aria-pressed="${!!p.likedByMe}"><i class="bi ${p.likedByMe ? "bi-heart-fill" : "bi-heart"}"></i><span class="lc">${p.likeCount || ""}</span></button>
                 <button class="pa-btn" data-comments="${p.id}" aria-label="Comments"><i class="bi bi-chat"></i><span class="cc">${p.commentCount || ""}</span></button>
-                <a class="pa-btn ms-auto text-decoration-none" href="${href}" aria-label="View profile"><i class="bi bi-person-circle"></i></a>
+                <button class="pa-btn ms-auto save-btn ${p.savedByMe ? "saved" : ""}" data-save="${p.id}" data-sound="none" aria-label="Save post"><i class="bi ${p.savedByMe ? "bi-bookmark-fill" : "bi-bookmark"}"></i></button>
             </div>
             <div class="px-3 small fw-bold likes-line" ${p.likeCount ? "" : 'style="display:none"'}>${likesText(p.likeCount)}</div>
             ${p.caption ? `<div class="post-body pt-1">
@@ -127,10 +132,72 @@
         </article>`;
     }
 
+    let scope = "all";
+
+    async function loadSuggestions() {
+        try {
+            const list = await FJ.api(`/api/social/suggestions/${me.id}`);
+            $("suggest").innerHTML = list.length ? list.slice(0, 8).map(m => `
+                <div class="member-row text-start">
+                    <a href="${FJ.profileHref(m.id)}">${FJ.avatarOf(m, 44)}</a>
+                    <a href="${FJ.profileHref(m.id)}" class="flex-grow-1 min-w-0 text-decoration-none text-reset">
+                        <div class="fw-bold text-truncate">${FJ.esc(m.name)}</div><div class="small text-muted">Lv ${m.level}${m.city ? " · " + FJ.esc(m.city) : ""}</div></a>
+                    <button class="btn btn-follow" data-follow="${m.id}" data-sound="none">Follow</button>
+                </div>`).join("") : `<div class="small text-muted">No one to suggest yet.</div>`;
+        } catch (e) { /* ignore */ }
+    }
+
+    document.querySelector(".feed-switch").addEventListener("click", e => {
+        const b = e.target.closest("[data-scope]");
+        if (!b || b.dataset.scope === scope) return;
+        scope = b.dataset.scope;
+        document.querySelectorAll(".feed-switch button").forEach(x => x.classList.toggle("active", x === b));
+        $("feed").innerHTML = `<div class="skeleton mb-3" style="height:420px"></div>`;
+        load();
+    });
+
+    $("feed").addEventListener("click", async e => {
+        const f = e.target.closest("[data-follow]");
+        if (f) {
+            f.disabled = true;
+            try {
+                const r = await FJ.api(`/api/social/${f.dataset.follow}/follow`, { method: "POST", body: { followerId: me.id } });
+                FJ.sound.play(r.following ? "follow" : "tap");
+                f.classList.toggle("following", r.following);
+                f.textContent = r.following ? "Following" : "Follow";
+            } catch (err) { FJ.toast(err.message, "error"); }
+            f.disabled = false;
+            return;
+        }
+        const sv = e.target.closest("[data-save]");
+        if (sv) {
+            const id = Number(sv.dataset.save);
+            try {
+                const r = await FJ.api(`/api/posts/${id}/save`, { method: "POST", body: { userId: me.id } });
+                const post = posts.find(x => x.id === id);
+                if (post) post.savedByMe = r.saved;
+                sv.classList.toggle("saved", r.saved);
+                sv.querySelector("i").className = "bi " + (r.saved ? "bi-bookmark-fill" : "bi-bookmark");
+                sv.classList.add("pop-in"); setTimeout(() => sv.classList.remove("pop-in"), 400);
+                FJ.sound.play("save");
+                FJ.toast(r.saved ? "Saved. Find it in your profile" : "Removed from saved", "success");
+            } catch (err) { FJ.toast(err.message, "error"); }
+        }
+    });
+
     async function load() {
         try {
-            posts = await FJ.api(`/api/posts?viewerId=${me.id}`);
+            posts = await FJ.api(`/api/posts?viewerId=${me.id}${scope === "following" ? "&scope=following" : ""}`);
             const feed = $("feed");
+            if (!posts.length && scope === "following") {
+                feed.innerHTML = `<div class="fj-card text-center py-4">
+                    <i class="bi bi-people fs-1 text-gold"></i>
+                    <div class="fw-bold text-white fs-5 mt-2">Follow athletes you like</div>
+                    <div class="small text-muted mb-3">Their posts will show up here.</div>
+                    <div id="suggest"></div></div>`;
+                loadSuggestions();
+                return;
+            }
             if (!posts.length) {
                 feed.innerHTML = `<div class="fj-card empty-state">
                     <i class="bi bi-images"></i>

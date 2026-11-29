@@ -202,62 +202,133 @@ const FJ = (() => {
     // Low, warm, metallic tones that feel like a premium gym, not a game.
     // ------------------------------------------------------------------
     const sound = (() => {
-        let ctx = null;
+        let ctx = null, master = null, verb = null, noiseBuf = null;
         const KEY = "fjSound";
         const enabled = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
         const setEnabled = on => { try { localStorage.setItem(KEY, on ? "on" : "off"); } catch (e) { /* ignore */ } };
 
+        // Audio graph: voices -> master (compressor, gentle limiter) -> speakers,
+        // with a short "small room" reverb send so sounds feel physical, not beepy.
         function ac() {
             if (!ctx) {
                 const AC = window.AudioContext || window.webkitAudioContext;
                 if (!AC) return null;
                 ctx = new AC();
+                const comp = ctx.createDynamicsCompressor();
+                comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4;
+                comp.attack.value = 0.002; comp.release.value = 0.12;
+                master = ctx.createGain();
+                master.gain.value = 0.9;
+                master.connect(comp).connect(ctx.destination);
+
+                // Small-room impulse response made from decaying noise
+                const len = Math.floor(ctx.sampleRate * 0.45);
+                const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+                for (let ch = 0; ch < 2; ch++) {
+                    const d = ir.getChannelData(ch);
+                    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+                }
+                const conv = ctx.createConvolver();
+                conv.buffer = ir;
+                verb = ctx.createGain();
+                verb.gain.value = 0.22;
+                verb.connect(conv).connect(master);
+
+                noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+                const n = noiseBuf.getChannelData(0);
+                for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
             }
             if (ctx.state === "suspended") ctx.resume();
             return ctx;
         }
 
-        function tone(freq, start, dur, type = "sine", vol = 0.1, endFreq = null) {
+        /** A pitched voice with a fast attack and natural exponential decay. */
+        function voice({ f, f2 = null, at = 0, dur = 0.1, type = "sine", vol = 0.1, wet = 0, glide = null, pan = 0 }) {
             const c = ac(); if (!c) return;
-            const t = c.currentTime + start;
+            const t = c.currentTime + at;
             const o = c.createOscillator(), g = c.createGain();
             o.type = type;
-            o.frequency.setValueAtTime(freq, t);
-            if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+            o.frequency.setValueAtTime(f, t);
+            if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + (glide || dur));
             g.gain.setValueAtTime(0.0001, t);
-            g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+            g.gain.exponentialRampToValueAtTime(vol, t + 0.003);
             g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-            o.connect(g).connect(c.destination);
-            o.start(t); o.stop(t + dur + 0.02);
+            let out = g;
+            if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
+            o.connect(g);
+            out.connect(master);
+            if (wet) { const s = c.createGain(); s.gain.value = wet; out.connect(s).connect(verb); }
+            o.start(t); o.stop(t + dur + 0.05);
         }
 
-        function noise(start, dur, vol = 0.05, cutoff = 900) {
+        /** A filtered burst of noise: clicks, taps, swishes. */
+        function burst({ at = 0, dur = 0.02, vol = 0.05, type = "bandpass", freq = 2000, q = 1, freq2 = null, wet = 0 }) {
             const c = ac(); if (!c) return;
-            const len = Math.floor(c.sampleRate * dur);
-            const buf = c.createBuffer(1, len, c.sampleRate);
-            const d = buf.getChannelData(0);
-            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+            const t = c.currentTime + at;
             const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-            f.type = "lowpass"; f.frequency.value = cutoff;
-            g.gain.value = vol;
-            src.buffer = buf;
-            src.connect(f).connect(g).connect(c.destination);
-            src.start(c.currentTime + start);
+            src.buffer = noiseBuf;
+            f.type = type; f.Q.value = q;
+            f.frequency.setValueAtTime(freq, t);
+            if (freq2) f.frequency.exponentialRampToValueAtTime(freq2, t + dur);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(vol, t + 0.002);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            src.connect(f).connect(g).connect(master);
+            if (wet) { const s = c.createGain(); s.gain.value = wet; g.connect(s).connect(verb); }
+            src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
         }
 
         const SOUNDS = {
-            // soft rubber-plate "thock"
-            tap: () => { tone(170, 0, 0.07, "sine", 0.09, 95); noise(0, 0.03, 0.025, 1200); },
-            // deeper press for main actions: like setting a dumbbell down
-            press: () => { tone(120, 0, 0.12, "sine", 0.13, 65); tone(240, 0, 0.05, "triangle", 0.03); noise(0, 0.05, 0.04, 700); },
-            // metallic plate clink for likes
-            like: () => { [1320, 2210, 3370].forEach((f, i) => tone(f, 0, 0.32 - i * 0.07, "sine", 0.05 - i * 0.012)); tone(160, 0, 0.06, "sine", 0.05, 90); },
-            // warm gold chime for achievements
-            success: () => { tone(523.25, 0, 0.45, "triangle", 0.07); tone(659.25, 0.09, 0.5, "triangle", 0.06); tone(783.99, 0.18, 0.7, "triangle", 0.055); },
-            // low double thud for errors
-            error: () => { tone(110, 0, 0.12, "sine", 0.12, 80); tone(98, 0.14, 0.16, "sine", 0.12, 70); },
-            // whisper-quiet tick for tabs & chips
-            tick: () => tone(900, 0, 0.03, "sine", 0.025)
+            // Crisp, soft "pop" like a premium phone keyboard
+            tap: () => {
+                voice({ f: 1250, f2: 520, dur: 0.045, vol: 0.07, glide: 0.03 });
+                burst({ dur: 0.012, vol: 0.05, type: "highpass", freq: 3500 });
+            },
+            // Main buttons: a solid mechanical "thock" with a hint of room
+            press: () => {
+                voice({ f: 210, f2: 92, dur: 0.11, vol: 0.16, glide: 0.07, wet: 0.5 });
+                voice({ f: 640, f2: 300, dur: 0.035, type: "triangle", vol: 0.04 });
+                burst({ dur: 0.018, vol: 0.06, freq: 2400, q: 0.9, wet: 0.3 });
+            },
+            // Like: a bubbly rising pop with a gold sparkle
+            like: () => {
+                voice({ f: 420, f2: 980, dur: 0.11, vol: 0.11, glide: 0.08 });
+                voice({ f: 2093, at: 0.05, dur: 0.35, vol: 0.035, wet: 0.8, pan: -0.2 });
+                voice({ f: 3136, at: 0.09, dur: 0.3, vol: 0.025, wet: 0.8, pan: 0.2 });
+            },
+            // Save / bookmark: soft paper swish + click
+            save: () => {
+                burst({ dur: 0.09, vol: 0.04, freq: 900, freq2: 4200, q: 1.2 });
+                voice({ f: 880, f2: 660, at: 0.07, dur: 0.06, vol: 0.06 });
+            },
+            // Follow: warm two-note "yes"
+            follow: () => {
+                voice({ f: 587.33, dur: 0.16, type: "triangle", vol: 0.08, wet: 0.4 });
+                voice({ f: 880, at: 0.08, dur: 0.28, type: "triangle", vol: 0.08, wet: 0.5 });
+            },
+            // Achievements: shimmering bell arpeggio (C6 E6 G6 C7)
+            success: () => {
+                [1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
+                    voice({ f, at: i * 0.075, dur: 0.9 - i * 0.1, vol: 0.06, wet: 0.9, pan: (i - 1.5) * 0.15 });
+                    voice({ f: f * 2.01, at: i * 0.075, dur: 0.25, vol: 0.015, wet: 0.6 });
+                });
+                voice({ f: 130.8, dur: 0.25, vol: 0.08, f2: 120 });
+            },
+            // Errors: muted low double knock, never harsh
+            error: () => {
+                voice({ f: 196, f2: 150, dur: 0.1, vol: 0.1, glide: 0.08 });
+                voice({ f: 164.8, f2: 120, at: 0.12, dur: 0.14, vol: 0.1, glide: 0.1 });
+            },
+            // Tabs and chips: a tiny, clean tick
+            tick: () => {
+                voice({ f: 2400, f2: 1900, dur: 0.02, vol: 0.03 });
+                burst({ dur: 0.008, vol: 0.025, type: "highpass", freq: 5000 });
+            },
+            // Switches: a two-step latch
+            toggle: () => {
+                voice({ f: 1400, f2: 900, dur: 0.03, vol: 0.05 });
+                voice({ f: 1800, f2: 1300, at: 0.045, dur: 0.03, vol: 0.05 });
+            }
         };
 
         function play(name) {
@@ -267,13 +338,15 @@ const FJ = (() => {
 
         // One listener for the whole app: every button and link gets a sound
         document.addEventListener("click", e => {
-            const el = e.target.closest("button, a, .chip, label[for], [data-sound]");
+            const el = e.target.closest("button, a, .chip, label[for], [data-sound], input[type=checkbox]");
             if (!el || el.disabled) return;
             if (el.dataset.sound === "none") return;
             const name = el.dataset.sound
-                || (el.classList.contains("btn-grad") || el.classList.contains("btn-lime") ? "press"
-                    : el.classList.contains("chip") || el.matches("[data-bs-toggle='pill'], .nav-link") ? "tick" : "tap");
+                || (el.matches("input[type=checkbox]") ? "toggle"
+                    : el.classList.contains("btn-grad") || el.classList.contains("btn-lime") ? "press"
+                    : el.classList.contains("chip") || el.matches("[data-bs-toggle='pill'], .nav-link, [role='tab']") ? "tick" : "tap");
             play(name);
+            if (name === "tap" || name === "press") { try { navigator.vibrate && navigator.vibrate(name === "press" ? 12 : 6); } catch (err) { /* ignore */ } }
         }, true);
 
         return { play, enabled, setEnabled };
@@ -418,6 +491,76 @@ const FJ = (() => {
         return (GOALS[goal] || GOALS.MAINTAIN).label;
     }
 
+    // ------------------------------------------------------------------
+    // Workout proof UI (shared by the workout page and profiles)
+    // ------------------------------------------------------------------
+
+    /** Draws a GPS route as a small gold line (no map tiles needed). */
+    function routeSvg(routeJson, w = 300, h = 140) {
+        let pts;
+        try { pts = typeof routeJson === "string" ? JSON.parse(routeJson) : routeJson; } catch (e) { return ""; }
+        if (!pts || pts.length < 2) return "";
+        const lats = pts.map(p => p[0]), lngs = pts.map(p => p[1]);
+        const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+        const kx = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
+        const spanX = Math.max((maxLng - minLng) * kx, 1e-6), spanY = Math.max(maxLat - minLat, 1e-6);
+        const pad = 14, s = Math.min((w - 2 * pad) / spanX, (h - 2 * pad) / spanY);
+        const ox = (w - spanX * s) / 2, oy = (h - spanY * s) / 2;
+        const xy = pts.map(p => [ox + (p[1] - minLng) * kx * s, h - (oy + (p[0] - minLat) * s)]);
+        const d = xy.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+        const [sx, sy] = xy[0], [ex, ey] = xy[xy.length - 1];
+        return `<svg class="route-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="GPS route">
+            <defs><linearGradient id="rg${w}${h}" x1="0" x2="1"><stop offset="0" stop-color="#9C7623"/><stop offset="1" stop-color="#F3D98B"/></linearGradient></defs>
+            <path d="${d}" fill="none" stroke="rgba(212,175,55,.18)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${d}" fill="none" stroke="url(#rg${w}${h})" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="#7FCB9B" stroke="#08080A" stroke-width="2"/>
+            <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="5.5" fill="#D4AF37" stroke="#08080A" stroke-width="2"/>
+        </svg>`;
+    }
+
+    function proofBadge(a) {
+        if (a.status === "VERIFIED") {
+            return a.proof === "GPS"
+                ? `<span class="proof-badge ok"><i class="bi bi-geo-alt-fill"></i>GPS verified</span>`
+                : `<span class="proof-badge ok"><i class="bi bi-camera-fill"></i>Photo verified</span>`;
+        }
+        if (a.status === "REJECTED") return `<span class="proof-badge bad"><i class="bi bi-flag-fill"></i>Removed</span>`;
+        return `<span class="proof-badge"><i class="bi bi-dash-circle"></i>No proof</span>`;
+    }
+
+    /** One workout with its proof (route / photo), XP and actions. */
+    function workoutTile(a, opts = {}) {
+        const m = activityMeta(a.type);
+        const when = a.startedAt ? new Date(a.startedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : (a.date || "");
+        const media = a.routeJson ? `<div class="wt-media">${routeSvg(a.routeJson, 320, 130)}</div>`
+            : a.proofPhotoPath ? `<div class="wt-media"><img src="${esc(a.proofPhotoPath)}" alt="Workout proof photo" loading="lazy"></div>` : "";
+        const canReport = opts.canReport && a.status === "VERIFIED";
+        return `<article class="workout-tile" id="act-${a.id}">
+            <div class="d-flex align-items-center gap-3">
+                <span class="lt-icon ${m.tint}"><i class="bi ${m.icon}"></i></span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="fw-bold">${esc(a.type)} ${proofBadge(a)}</div>
+                    <div class="small text-muted">${a.distance ? a.distance + " km · " : ""}${a.duration} min · ${FJfmt(a.calories)} kcal${a.avgSpeedKmh ? " · " + a.avgSpeedKmh + " km/h" : ""}</div>
+                </div>
+                <div class="text-end">
+                    <div class="fw-800 ${a.xp ? "text-gold" : "text-muted"}">+${a.xp || 0}</div>
+                    <div class="small text-muted" style="font-size:.66rem">XP</div>
+                </div>
+            </div>
+            ${media}
+            <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+                <span>${esc(when)}${a.reportCount ? ` · <i class="bi bi-flag"></i> ${a.reportCount}` : ""}</span>
+                <span>
+                    ${canReport ? `<button class="btn btn-link btn-sm p-0 text-muted text-decoration-none" data-report-activity="${a.id}" data-sound="tick"><i class="bi bi-flag me-1"></i>Report fake</button>` : ""}
+                    ${opts.canDelete ? `<button class="btn btn-link btn-sm p-0 text-muted text-decoration-none ms-2" data-del-activity="${a.id}" aria-label="Delete workout"><i class="bi bi-trash3"></i></button>` : ""}
+                </span>
+            </div>
+            ${a.verifyNote && opts.showNote !== false ? `<div class="wt-note">${esc(a.verifyNote)}</div>` : ""}
+        </article>`;
+    }
+
+    function FJfmt(n) { return fmt(n); }
+
     // Installable app (PWA): register the service worker on secure origins
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
         window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* optional */ }));
@@ -427,6 +570,7 @@ const FJ = (() => {
         user, setUser, logout, requireUser, refreshUser, api,
         esc, initials, avatar, avatarOf, profileHref, colorFor, distanceKm, fmtDistance, timeAgo, greeting, fmt, brand, nav, toast, haptic,
         countUp, celebrate, setLoading, compressImage, formatCaption, activityMeta, sound, goalLabel,
+        routeSvg, workoutTile, proofBadge,
         GOALS
     };
 })();

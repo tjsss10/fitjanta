@@ -20,8 +20,11 @@ public class TerritoryController {
     private final TerritoryRepository territoryRepository;
     private final UserRepository userRepository;
     private final GeoService geo;
+    private final com.fitjanta.service.XpService xpService;
 
-    public TerritoryController(TerritoryRepository territoryRepository, UserRepository userRepository, GeoService geo) {
+    public TerritoryController(TerritoryRepository territoryRepository, UserRepository userRepository, GeoService geo,
+                               com.fitjanta.service.XpService xpService) {
+        this.xpService = xpService;
         this.territoryRepository = territoryRepository;
         this.userRepository = userRepository;
         this.geo = geo;
@@ -97,9 +100,7 @@ public class TerritoryController {
         t = territoryRepository.save(t);
 
         int oldLevel = level;
-        user.setXp(user.getXp() + CLAIM_XP);
-        user.setLevel(user.getXp() / 100 + 1);
-        userRepository.save(user);
+        user = xpService.recalculate(user);   // 25 XP per territory you own (releasing removes it)
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("territory", t);
@@ -116,6 +117,7 @@ public class TerritoryController {
             return ResponseEntity.status(404).body(Map.of("message", "Territory not found."));
         }
         territoryRepository.deleteById(id);
+        userRepository.findById(userId).ifPresent(xpService::recalculate);
         return ResponseEntity.ok(Map.of("released", id));
     }
 

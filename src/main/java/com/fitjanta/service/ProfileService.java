@@ -36,7 +36,7 @@ public class ProfileService {
                                 int level, int xp, int xpIntoLevel, int streak, int rank,
                                 long postsCount, int workoutsCount, int territoriesCount,
                                 double totalDistanceKm, int totalCaloriesBurned, int totalActiveMinutes,
-                                String favouriteActivity, LocalDateTime joinedAt) {
+                                String favouriteActivity, LocalDateTime joinedAt, String goal) {
     }
 
     /** Rank 1 = most XP. */
@@ -61,10 +61,10 @@ public class ProfileService {
                 Math.max(1, u.getLevel()), u.getXp(), u.getXp() % 100, currentStreak(u), rank,
                 postRepository.countByUserId(u.getId()), acts.size(),
                 territoryRepository.findByUserId(u.getId()).size(),
-                Math.round(acts.stream().mapToDouble(Activity::getDistance).sum() * 10) / 10.0,
+                Math.round(acts.stream().filter(Activity::isVerified).mapToDouble(Activity::getDistance).sum() * 10) / 10.0,
                 acts.stream().mapToInt(Activity::getCalories).sum(),
                 acts.stream().mapToInt(Activity::getDuration).sum(),
-                favourite, u.getCreatedAt());
+                favourite, u.getCreatedAt(), u.getGoal());
     }
 
     public PublicProfile build(User u) {
