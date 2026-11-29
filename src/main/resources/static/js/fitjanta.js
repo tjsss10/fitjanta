@@ -595,7 +595,7 @@ const FJ = (() => {
         if (document.querySelector(".made-by")) return;
         const host = document.querySelector("main.app-shell, main.auth-hero, main") || document.body;
         host.insertAdjacentHTML("beforeend",
-            `<footer class="made-by"><span class="mb-line"></span><span>Built with <i class="bi bi-heart-fill"></i> by <b>Tejas Gavhane</b></span><span class="mb-line"></span></footer>`);
+            `<footer class="made-by"><span class="mb-line"></span><span class="mb-text">Designed &amp; developed by<b>Tejas Gavhane</b></span><span class="mb-line"></span></footer>`);
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addCredit);
     else addCredit();
@@ -617,7 +617,7 @@ const FJ = (() => {
             <div class="fi-glow" aria-hidden="true"></div>
             <div class="fi-logo"></div>
             <div class="fi-bar" aria-hidden="true"><i></i></div>
-            <div class="fi-credit">Built by <b>Tejas Gavhane</b></div>`;
+            <div class="fi-credit">Designed &amp; developed by <b>Tejas Gavhane</b></div>`;
         document.documentElement.classList.add("fj-intro-on");
         document.body.appendChild(el);
 

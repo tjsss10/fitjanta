@@ -1238,3 +1238,8 @@ html.fj-intro-on, html.fj-intro-on body { overflow: hidden !important; }
     .fj-intro svg .lt, .fj-intro svg .lg-dot, .fj-intro svg .lg-spark, .fj-intro svg .lg-tag-l, .fj-intro svg .lg-tag-r { opacity: 1; }
     .fj-intro svg .arc { stroke-dashoffset: 0; }
 }
+
+/* Credit: two quiet lines, name in gold */
+.made-by .mb-text { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center;
+    font-size: .64rem; letter-spacing: .24em; color: #8d877b; }
+.made-by .mb-text b { font-size: .92rem; letter-spacing: .14em; }
