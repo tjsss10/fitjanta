@@ -1,14 +1,19 @@
 {
-  "name": "FitJanta",
+  "id": "/",
+  "name": "FitJanta: Train, Eat, Rise",
   "short_name": "FitJanta",
-  "description": "Move more. Eat smarter. Rise together.",
+  "description": "Royal-grade fitness: AI food tracking, personal macros, workouts, territories and a lifting community.",
   "start_url": "/index.html",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#0A0D12",
-  "theme_color": "#0A0D12",
+  "orientation": "portrait",
+  "background_color": "#08080A",
+  "theme_color": "#08080A",
+  "categories": ["health", "fitness", "lifestyle"],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "img/logo-mark.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

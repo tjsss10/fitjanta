@@ -7,6 +7,8 @@ import com.fitjanta.repository.ActivityRepository;
 import com.fitjanta.repository.FoodLogRepository;
 import com.fitjanta.repository.PostRepository;
 import com.fitjanta.repository.UserRepository;
+import com.fitjanta.service.AvatarService;
+import com.fitjanta.service.FitnessTargetsService;
 import com.fitjanta.service.GeoService;
 import com.fitjanta.service.ImageStorageService;
 import com.fitjanta.service.ProfileService;
@@ -38,10 +40,16 @@ public class UserController {
     private final PasswordEncoder passwordEncoder;
     private final ImageStorageService images;
     private final ProfileService profiles;
+    private final FitnessTargetsService targets;
+    private final AvatarService avatars;
+
+    private static final java.util.Set<String> GOALS = java.util.Set.of("LOSE_FAT", "BUILD_MUSCLE", "STRENGTH", "MAINTAIN");
+    private static final java.util.Set<String> ACTIVITY = java.util.Set.of("SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "ATHLETE");
 
     public UserController(UserRepository userRepository, ActivityRepository activityRepository,
                           FoodLogRepository foodLogRepository, PostRepository postRepository,
-                          PasswordEncoder passwordEncoder, ImageStorageService images, ProfileService profiles) {
+                          PasswordEncoder passwordEncoder, ImageStorageService images, ProfileService profiles,
+                          FitnessTargetsService targets, AvatarService avatars) {
         this.userRepository = userRepository;
         this.activityRepository = activityRepository;
         this.foodLogRepository = foodLogRepository;
@@ -49,9 +57,92 @@ public class UserController {
         this.passwordEncoder = passwordEncoder;
         this.images = images;
         this.profiles = profiles;
+        this.targets = targets;
+        this.avatars = avatars;
     }
 
     public record LocationUpdate(Double latitude, Double longitude, Boolean share) {
+    }
+
+    public record AvatarBuilderRequest(Map<String, String> config) {
+    }
+
+    // ------------------------------------------------------------------
+    // Avatar creator
+    // ------------------------------------------------------------------
+
+    @GetMapping("/avatar-options")
+    public Map<String, Object> avatarOptions() {
+        return Map.of("options", AvatarService.OPTIONS, "defaults", AvatarService.defaults());
+    }
+
+    @GetMapping("/avatar-preview")
+    public Map<String, String> avatarPreview(@RequestParam Map<String, String> params) {
+        return Map.of("url", avatars.url(avatars.sanitize(params), 0));
+    }
+
+    @PutMapping("/{id}/avatar-builder")
+    public ResponseEntity<?> saveAvatar(@PathVariable Long id, @RequestBody AvatarBuilderRequest req) {
+        Optional<User> found = userRepository.findById(id);
+        if (found.isEmpty()) return ResponseEntity.status(404).body(Map.of("message", "User not found."));
+        User user = found.get();
+        Map<String, String> config = avatars.sanitize(req == null ? null : req.config());
+        images.delete(user.getAvatarPath());   // replaces an uploaded photo, if any
+        user.setAvatarConfig(avatars.toJson(config));
+        user.setAvatarPath(avatars.url(config, user.getId()));
+        return ResponseEntity.ok(userRepository.save(user));
+    }
+
+    @GetMapping("/{id}/avatar-builder")
+    public ResponseEntity<?> getAvatarConfig(@PathVariable Long id) {
+        return userRepository.findById(id)
+                .<ResponseEntity<?>>map(u -> ResponseEntity.ok(Map.of("config", avatars.fromJson(u.getAvatarConfig()))))
+                .orElse(ResponseEntity.status(404).body(Map.of("message", "User not found.")));
+    }
+
+    // ------------------------------------------------------------------
+    // Personal targets (BMR / TDEE / macros)
+    // ------------------------------------------------------------------
+
+    @GetMapping("/{id}/targets")
+    public ResponseEntity<?> getTargets(@PathVariable Long id) {
+        return userRepository.findById(id)
+                .<ResponseEntity<?>>map(u -> ResponseEntity.ok(targets.targetsFor(u)))
+                .orElse(ResponseEntity.status(404).body(Map.of("message", "User not found.")));
+    }
+
+    /** Applies body-profile fields; returns an error message or null. */
+    private String applyBodyProfile(User user, String goal, String sex, Integer age, Double heightCm,
+                                    Double weightKg, String activityLevel, Boolean autoCalories) {
+        if (goal != null) {
+            if (!GOALS.contains(goal)) return "Choose a valid goal.";
+            user.setGoal(goal);
+        }
+        if (sex != null) {
+            if (!sex.equals("MALE") && !sex.equals("FEMALE")) return "Choose male or female.";
+            user.setSex(sex);
+        }
+        if (age != null) {
+            if (age < 13 || age > 100) return "Age should be between 13 and 100.";
+            user.setAge(age);
+        }
+        if (heightCm != null) {
+            if (heightCm < 120 || heightCm > 230) return "Height should be between 120 and 230 cm.";
+            user.setHeightCm(Math.round(heightCm * 10) / 10.0);
+        }
+        if (weightKg != null) {
+            if (weightKg < 30 || weightKg > 250) return "Weight should be between 30 and 250 kg.";
+            user.setWeightKg(Math.round(weightKg * 10) / 10.0);
+        }
+        if (activityLevel != null) {
+            if (!ACTIVITY.contains(activityLevel)) return "Choose a valid activity level.";
+            user.setActivityLevel(activityLevel);
+        }
+        if (autoCalories != null) user.setAutoCalories(autoCalories);
+        if (user.isAutoCalories() && targets.hasBodyProfile(user)) {
+            user.setCalorieGoal(targets.targetsFor(user).calories());
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------
@@ -148,7 +239,9 @@ public class UserController {
     public record LoginRequest(String email, String password) {
     }
 
-    public record ProfileUpdate(String name, String bio, String city, String phone, Integer calorieGoal) {
+    public record ProfileUpdate(String name, String bio, String city, String phone, Integer calorieGoal,
+                                String goal, String sex, Integer age, Double heightCm, Double weightKg,
+                                String activityLevel, Boolean autoCalories) {
     }
 
     // Register new user
@@ -176,11 +269,26 @@ public class UserController {
         user.setXp(0);
         user.setLevel(1);
         user.setStreak(0);
+        user.setAvatarConfig(null);
+        user.setLatitude(null);
+        user.setLongitude(null);
         if (user.getCalorieGoal() <= 0) {
             user.setCalorieGoal(2000);
         }
 
-        return ResponseEntity.ok(userRepository.save(user));
+        // Body profile from sign-up (validated); calories calculated from it
+        String goal = user.getGoal(), sex = user.getSex(), activity = user.getActivityLevel();
+        Integer age = user.getAge();
+        Double height = user.getHeightCm(), weight = user.getWeightKg();
+        user.setSex(null); user.setAge(null); user.setHeightCm(null); user.setWeightKg(null);
+        String problem = applyBodyProfile(user, goal, sex, age, height, weight, activity, true);
+        if (problem != null) return error(problem);
+
+        User saved = userRepository.save(user);
+        // Default avatar until they create one or upload a photo
+        saved.setAvatarConfig(avatars.toJson(AvatarService.defaults()));
+        saved.setAvatarPath(avatars.url(AvatarService.defaults(), saved.getId()));
+        return ResponseEntity.ok(userRepository.save(saved));
     }
 
     // Login
@@ -243,7 +351,11 @@ public class UserController {
                 return error("Daily calorie goal should be between 1000 and 5000 kcal.");
             }
             user.setCalorieGoal(update.calorieGoal());
+            if (update.autoCalories() == null) user.setAutoCalories(false);   // set by hand
         }
+        String problem = applyBodyProfile(user, update.goal(), update.sex(), update.age(), update.heightCm(),
+                update.weightKg(), update.activityLevel(), update.autoCalories());
+        if (problem != null) return error(problem);
         return ResponseEntity.ok(userRepository.save(user));
     }
 
@@ -286,6 +398,7 @@ public class UserController {
         s.put("totalWorkouts", activityRepository.findByUserId(id).size());
         s.put("rank", profiles.rankOf(user));
         s.put("profile", profiles.build(user));
+        s.put("targets", targets.targetsFor(user));
         return ResponseEntity.ok(s);
     }
 

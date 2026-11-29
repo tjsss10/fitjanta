@@ -138,6 +138,33 @@ public class NutritionAiService {
         f("Tofu", "serving", 100, 76, 8, 1.9, 4.8, 0.3, "protein", "tofu");
         f("Sprouts", "bowl", 100, 100, 7, 18, 0.5, 4, "protein", "sprouts", "moong sprouts");
         f("Whey Protein", "scoop", 30, 120, 24, 3, 1.5, 0, "protein", "whey", "protein shake", "protein powder", "whey protein");
+        f("Egg White", "piece", 33, 17, 3.6, 0.2, 0.1, 0, "protein", "egg white", "egg whites", "anda safedi");
+        f("Tuna", "serving", 100, 116, 26, 0, 1, 0, "protein", "tuna", "canned tuna", "tuna fish");
+        f("Salmon", "serving", 100, 208, 20, 0, 13, 0, "protein", "salmon");
+        f("Prawns", "serving", 100, 99, 24, 0.2, 0.3, 0, "protein", "prawns", "prawn", "shrimp", "jhinga");
+        f("Lean Beef / Steak", "serving", 100, 250, 26, 0, 15, 0, "protein", "steak", "beef", "lean beef");
+        f("Chicken Salad", "bowl", 250, 300, 30, 10, 15, 4, "protein", "chicken salad");
+        f("Chicken Wrap", "piece", 200, 450, 28, 45, 16, 3, "grain", "chicken wrap", "chicken roll", "shawarma", "kathi roll");
+        f("Paneer Bhurji", "bowl", 150, 330, 18, 8, 25, 2, "dairy", "paneer bhurji");
+        f("Moong Dal Chilla", "piece", 80, 150, 8, 18, 5, 3, "protein", "chilla", "cheela", "moong chilla", "besan chilla");
+        f("Protein Bar", "piece", 60, 220, 20, 22, 7, 5, "protein", "protein bar");
+        f("Mass Gainer", "serving", 100, 380, 15, 75, 2, 1, "processed", "mass gainer", "weight gainer");
+        f("Creatine", "scoop", 5, 0, 0, 0, 0, 0, "drink", "creatine");
+        f("Soy Milk", "glass", 250, 100, 7, 8, 4, 1, "protein", "soy milk", "soya milk");
+        f("Almond Milk", "glass", 250, 40, 1, 1.5, 3, 0.5, "drink", "almond milk");
+        f("Banana Shake", "glass", 300, 250, 8, 45, 5, 3, "sweet", "banana shake", "banana milkshake", "milkshake");
+
+        // ---- More fruits, veg & snacks ----
+        f("Broccoli", "bowl", 100, 34, 2.8, 7, 0.4, 2.6, "veg", "broccoli");
+        f("Spinach", "bowl", 100, 23, 2.9, 3.6, 0.4, 2.2, "veg", "spinach", "palak");
+        f("Avocado", "piece", 100, 160, 2, 9, 15, 7, "fruit", "avocado");
+        f("Sweet Corn", "bowl", 100, 96, 3.4, 21, 1.5, 2.4, "veg", "sweet corn", "corn", "bhutta");
+        f("Rice Cakes", "piece", 9, 35, 0.7, 7.3, 0.3, 0.4, "grain", "rice cake", "rice cakes");
+        f("Muesli", "bowl", 50, 190, 5, 33, 4, 4, "whole", "muesli");
+        f("Granola", "bowl", 50, 230, 5, 32, 9, 3.5, "sweet", "granola");
+        f("Roasted Chana", "handful", 30, 110, 6, 18, 2, 5, "protein", "roasted chana", "bhuna chana", "roasted gram");
+        f("Makhana", "bowl", 30, 105, 3, 20, 0.2, 2, "whole", "makhana", "fox nuts", "lotus seeds");
+        f("Peanut Butter Toast", "slice", 46, 175, 7, 17, 9, 2, "protein", "peanut butter toast");
 
         // ---- Dairy & drinks ----
         f("Milk", "glass", 250, 150, 8, 12, 8, 0, "dairy", "milk", "doodh");
@@ -397,6 +424,86 @@ public class NutritionAiService {
             "x", "nos", "no", "time", "times", "extra", "more", "less", "bada", "chota", "mini",
             "cooked", "boiled", "steamed", "fried", "plain", "whole", "piece", "pieces", "bowl", "bowls", "plate",
             "plates", "glass", "glasses", "cup", "cups", "slice", "slices", "serving", "servings", "katori");
+
+    /**
+     * What the coach knows about the user's day, for personalised advice.
+     * eaten* values are BEFORE this meal.
+     */
+    public record CoachContext(String goal, int calorieTarget, int proteinTarget,
+                               int eatenCalories, double eatenProtein, Double weightKg) {
+    }
+
+    /** Analysis + coaching tailored to the user's goal and what they've eaten today. */
+    public Analysis analyze(String input, CoachContext ctx) {
+        Analysis base = analyze(input, ctx.calorieTarget());
+        if (base.items().isEmpty()) return base;
+
+        List<String> coach = new ArrayList<>();
+        int kcal = base.calories();
+        double protein = base.protein();
+        int afterKcal = ctx.eatenCalories() + kcal;
+        double afterProtein = ctx.eatenProtein() + protein;
+        int kcalLeft = ctx.calorieTarget() - afterKcal;
+        int proteinLeft = (int) Math.round(ctx.proteinTarget() - afterProtein);
+        int perMeal = ctx.weightKg() == null ? 30 : (int) Math.max(25, Math.min(50, Math.round(ctx.weightKg() * 0.4)));
+
+        switch (ctx.goal()) {
+            case "BUILD_MUSCLE" -> {
+                if (protein < perMeal - 5) {
+                    coach.add(String.format(Locale.ROOT,
+                            "Muscle goal: this meal has %.0f g protein. Aim for about %d g per meal (0.4 g/kg). Add 150 g chicken (+46 g), 1 scoop whey (+24 g) or 100 g paneer (+18 g).",
+                            protein, perMeal));
+                } else {
+                    coach.add(String.format(Locale.ROOT, "Great for growth: %.0f g protein hits your %d g per-meal target.", protein, perMeal));
+                }
+                if (kcalLeft > 0) {
+                    coach.add("Still " + kcalLeft + " kcal to reach your surplus today. Don't under-eat on a bulk.");
+                }
+            }
+            case "LOSE_FAT" -> {
+                if (kcal > ctx.calorieTarget() * 0.4) {
+                    coach.add("Fat-loss goal: this one meal is " + Math.round(kcal * 100.0 / ctx.calorieTarget())
+                            + "% of your day. Bulk up the plate with vegetables or salad instead of more rice, roti or oil.");
+                }
+                if (protein < perMeal - 5) {
+                    coach.add(String.format(Locale.ROOT,
+                            "High protein protects muscle in a deficit and keeps you full. Add egg whites, chicken, curd or dal (aim for ~%d g per meal).", perMeal));
+                }
+            }
+            case "STRENGTH" -> {
+                if (base.carbs() < 40) {
+                    coach.add("Strength goal: heavy lifting runs on carbs. Have 40-60 g carbs (rice, oats, banana) 1-3 hours before training.");
+                }
+                if (protein < perMeal - 5) {
+                    coach.add(String.format(Locale.ROOT, "Add protein to recover between heavy sessions (~%d g per meal).", perMeal));
+                }
+            }
+            default -> {
+                if (protein < perMeal - 10) {
+                    coach.add("Balance the plate: half vegetables, a quarter protein, a quarter carbs.");
+                }
+            }
+        }
+
+        if (kcalLeft < 0) {
+            coach.add("After this meal you're " + (-kcalLeft) + " kcal over today's target (" + ctx.calorieTarget()
+                    + "). A walk or a lighter dinner will balance it.");
+        } else {
+            coach.add("After this meal: " + kcalLeft + " kcal and " + Math.max(0, proteinLeft) + " g protein left for today.");
+        }
+
+        List<String> tips = new ArrayList<>(base.tips().stream()
+                .filter(t -> !t.startsWith("This meal alone is"))   // replaced by the personalised line
+                .toList());
+        // Notes about how quantities were read stay first, then the personal coaching
+        int notes = (int) tips.stream().takeWhile(t -> t.startsWith("I read") || t.startsWith("A medium") || t.startsWith("A large")
+                || t.startsWith("A small") || t.contains("very large amount")).count();
+        tips.addAll(notes, coach);
+        if (tips.size() > 6) tips = tips.subList(0, 6);
+
+        return new Analysis(base.items(), base.unrecognized(), base.calories(), base.protein(), base.carbs(), base.fat(),
+                base.fiber(), base.healthScore(), base.verdict(), tips, base.goalPercent());
+    }
 
     public Analysis analyze(String input, int dailyGoal) {
         String text = normalize(input);

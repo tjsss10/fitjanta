@@ -14,16 +14,15 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="FitJanta">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0A0D12">
+    <meta name="theme-color" content="#08080A">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
+<div class="photo-hero"></div>
 
 <main class="auth-hero">
-    <span class="hero-orb o1"></span>
-    <span class="hero-orb o2"></span>
 
     <header class="d-flex align-items-center justify-content-between reveal">
         <a href="index.html" class="icon-btn" aria-label="Back"><i class="bi bi-chevron-left"></i></a>
@@ -46,6 +45,8 @@
                 <label for="password"><i class="bi bi-lock me-2"></i>Password</label>
                 <i class="bi bi-eye" id="togglePassword" role="button" aria-label="Show password"></i>
             </div>
+
+            <div class="text-end mt-2"><a href="forgot.html" class="small fw-semibold text-decoration-none text-gold">Forgot password?</a></div>
 
             <div id="loginError" class="alert alert-danger py-2 small d-none mt-3 mb-0"></div>
 

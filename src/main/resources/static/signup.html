@@ -14,15 +14,15 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="FitJanta">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0A0D12">
+    <meta name="theme-color" content="#08080A">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
+<div class="photo-hero"></div>
 
 <main class="app-shell no-nav">
-    <span class="hero-orb o1"></span>
 
     <header class="d-flex align-items-center justify-content-between mb-4 reveal">
         <a href="index.html" class="icon-btn" aria-label="Back"><i class="bi bi-chevron-left"></i></a>
@@ -71,41 +71,82 @@
         <section id="step2" class="d-none">
             <p class="small-caps text-orange mb-2">Almost there</p>
             <h1 class="fw-800 mb-1" style="font-size:2rem;letter-spacing:-.03em">Personalise FitJanta</h1>
-            <p class="text-muted mb-4">This helps us set your daily calorie target.</p>
-
-            <div class="form-floating mb-3">
-                <input type="text" class="form-control" id="address" placeholder="Address" autocomplete="street-address">
-                <label for="address"><i class="bi bi-house me-2"></i>Address</label>
-            </div>
-            <div class="row g-3 mb-3">
-                <div class="col-7">
-                    <div class="form-floating">
-                        <input type="text" class="form-control" id="city" placeholder="City" autocomplete="address-level2">
-                        <label for="city">City</label>
-                    </div>
-                </div>
-                <div class="col-5">
-                    <div class="form-floating">
-                        <input type="text" class="form-control" id="pincode" placeholder="Pincode" inputmode="numeric" autocomplete="postal-code">
-                        <label for="pincode">Pincode</label>
-                    </div>
-                </div>
-            </div>
-            <div class="form-floating mb-4">
-                <input type="text" class="form-control" id="country" placeholder="Country" value="India" autocomplete="country-name">
-                <label for="country"><i class="bi bi-globe2 me-2"></i>Country</label>
-            </div>
+            <p class="text-muted mb-4">Your calories and protein are calculated from your body, not guessed.</p>
 
             <label class="small-caps mb-2 d-block">Your goal</label>
-            <div class="chip-group mb-2" id="goalChips">
-                <input type="radio" class="btn-check" name="goal" id="g1" value="1700">
-                <label class="chip" for="g1"><i class="bi bi-graph-down-arrow"></i> Lose weight</label>
-                <input type="radio" class="btn-check" name="goal" id="g2" value="2000" checked>
-                <label class="chip" for="g2"><i class="bi bi-heart-pulse"></i> Stay fit</label>
-                <input type="radio" class="btn-check" name="goal" id="g3" value="2500">
-                <label class="chip" for="g3"><i class="bi bi-lightning-charge"></i> Build muscle</label>
+            <div class="chip-group mb-3" id="goalChips">
+                <input type="radio" class="btn-check" name="goal" id="g1" value="LOSE_FAT">
+                <label class="chip" for="g1"><i class="bi bi-fire"></i> Lose fat</label>
+                <input type="radio" class="btn-check" name="goal" id="g2" value="BUILD_MUSCLE" checked>
+                <label class="chip" for="g2"><i class="bi bi-lightning-charge"></i> Build muscle</label>
+                <input type="radio" class="btn-check" name="goal" id="g3" value="STRENGTH">
+                <label class="chip" for="g3"><i class="bi bi-trophy"></i> Strength</label>
+                <input type="radio" class="btn-check" name="goal" id="g4" value="MAINTAIN">
+                <label class="chip" for="g4"><i class="bi bi-heart-pulse"></i> Stay fit</label>
             </div>
-            <p class="small text-muted">Daily target: <span class="fw-bold text-white" id="goalText">2,000</span> kcal (you can change it later)</p>
+
+            <label class="small-caps mb-2 d-block">Body profile</label>
+            <div class="chip-group mb-3">
+                <input type="radio" class="btn-check" name="sex" id="sxM" value="MALE" checked>
+                <label class="chip" for="sxM"><i class="bi bi-gender-male"></i> Male</label>
+                <input type="radio" class="btn-check" name="sex" id="sxF" value="FEMALE">
+                <label class="chip" for="sxF"><i class="bi bi-gender-female"></i> Female</label>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-4"><div class="form-floating">
+                    <input type="number" class="form-control" id="age" placeholder="Age" inputmode="numeric" min="13" max="100" value="21">
+                    <label for="age">Age</label></div></div>
+                <div class="col-4"><div class="form-floating">
+                    <input type="number" class="form-control" id="height" placeholder="Height" inputmode="decimal" min="120" max="230" value="172">
+                    <label for="height">Height cm</label></div></div>
+                <div class="col-4"><div class="form-floating">
+                    <input type="number" class="form-control" id="weight" placeholder="Weight" inputmode="decimal" min="30" max="250" value="70">
+                    <label for="weight">Weight kg</label></div></div>
+            </div>
+            <div class="form-floating mb-3">
+                <select class="form-select" id="activity">
+                    <option value="SEDENTARY">Desk job, little exercise</option>
+                    <option value="LIGHT">Light: training 1-3 days/week</option>
+                    <option value="MODERATE" selected>Moderate: training 3-5 days/week</option>
+                    <option value="ACTIVE">Active: training 6-7 days/week</option>
+                    <option value="ATHLETE">Athlete: twice a day / physical job</option>
+                </select>
+                <label for="activity"><i class="bi bi-activity me-2"></i>Activity level</label>
+            </div>
+
+            <div class="fj-card flat tight mb-3" id="estimateBox">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small-caps">Your daily target</div>
+                        <div class="fs-3 fw-800 text-gold"><span id="goalText">-</span> <small class="fs-6 text-muted">kcal</small></div>
+                    </div>
+                    <div class="text-end small text-muted">
+                        <div>Protein <b class="text-white" id="protText">-</b> g</div>
+                        <div>Maintenance <b class="text-white" id="tdeeText">-</b></div>
+                    </div>
+                </div>
+                <div class="small text-muted mt-1">Mifflin-St Jeor formula. You can change it later.</div>
+            </div>
+
+            <details class="mb-3">
+                <summary class="small text-muted">Add city &amp; address (optional)</summary>
+                <div class="form-floating mt-2 mb-2">
+                    <input type="text" class="form-control" id="address" placeholder="Address" autocomplete="street-address">
+                    <label for="address"><i class="bi bi-house me-2"></i>Address</label>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-7"><div class="form-floating">
+                        <input type="text" class="form-control" id="city" placeholder="City" autocomplete="address-level2">
+                        <label for="city">City</label></div></div>
+                    <div class="col-5"><div class="form-floating">
+                        <input type="text" class="form-control" id="pincode" placeholder="Pincode" inputmode="numeric" autocomplete="postal-code">
+                        <label for="pincode">Pincode</label></div></div>
+                </div>
+                <div class="form-floating">
+                    <input type="text" class="form-control" id="country" placeholder="Country" value="India" autocomplete="country-name">
+                    <label for="country"><i class="bi bi-globe2 me-2"></i>Country</label>
+                </div>
+            </details>
 
             <div id="signupError" class="alert alert-danger py-2 small d-none"></div>
 
@@ -153,8 +194,28 @@
         $("pwdText").innerHTML = label;
     });
 
-    document.querySelectorAll('input[name="goal"]').forEach(r =>
-        r.addEventListener("change", () => $("goalText").textContent = FJ.fmt(r.value)));
+    const ACT = { SEDENTARY: 1.2, LIGHT: 1.375, MODERATE: 1.55, ACTIVE: 1.725, ATHLETE: 1.9 };
+    const GOAL_ADJ = { LOSE_FAT: .8, BUILD_MUSCLE: 1.1, STRENGTH: 1.05, MAINTAIN: 1 };
+    const PROTEIN = { LOSE_FAT: 2.2, BUILD_MUSCLE: 2.0, STRENGTH: 1.8, MAINTAIN: 1.6 };
+    const pick = n => document.querySelector(`input[name="${n}"]:checked`).value;
+    function estimate() {
+        const age = +$("age").value, h = +$("height").value, w = +$("weight").value;
+        if (!(age >= 13 && age <= 100 && h >= 120 && h <= 230 && w >= 30 && w <= 250)) {
+            $("goalText").textContent = $("protText").textContent = $("tdeeText").textContent = "-";
+            return;
+        }
+        const female = pick("sex") === "FEMALE";
+        const bmr = 10 * w + 6.25 * h - 5 * age + (female ? -161 : 5);
+        const tdee = bmr * ACT[$("activity").value];
+        const goal = pick("goal");
+        const kcal = Math.min(5000, Math.max(female ? 1200 : 1500, Math.round(Math.round(tdee) * GOAL_ADJ[goal] / 10) * 10));
+        $("goalText").textContent = FJ.fmt(kcal);
+        $("protText").textContent = Math.round(PROTEIN[goal] * w);
+        $("tdeeText").textContent = FJ.fmt(Math.round(tdee));
+    }
+    ["age", "height", "weight", "activity"].forEach(i => $(i).addEventListener("input", estimate));
+    document.querySelectorAll('input[name="goal"],input[name="sex"]').forEach(r => r.addEventListener("change", estimate));
+    estimate();
 
     function showStep(n) {
         $("step1").classList.toggle("d-none", n !== 1);
@@ -195,7 +256,12 @@
             city: $("city").value.trim(),
             pincode: $("pincode").value.trim(),
             country: $("country").value.trim(),
-            calorieGoal: Number(document.querySelector('input[name="goal"]:checked').value)
+            goal: pick("goal"),
+            sex: pick("sex"),
+            age: Number($("age").value) || null,
+            heightCm: Number($("height").value) || null,
+            weightKg: Number($("weight").value) || null,
+            activityLevel: $("activity").value
         };
 
         FJ.setLoading(btn, true, "Creating account");

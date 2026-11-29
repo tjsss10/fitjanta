@@ -28,16 +28,32 @@ public class FoodController {
     private final FoodLogRepository logRepository;
     private final FoodLogItemRepository itemRepository;
     private final UserRepository userRepository;
+    private final com.fitjanta.service.FitnessTargetsService targets;
 
     public FoodController(NutritionAiService ai, FoodLogRepository logRepository,
-                          FoodLogItemRepository itemRepository, UserRepository userRepository) {
+                          FoodLogItemRepository itemRepository, UserRepository userRepository,
+                          com.fitjanta.service.FitnessTargetsService targets) {
         this.ai = ai;
         this.logRepository = logRepository;
         this.itemRepository = itemRepository;
         this.userRepository = userRepository;
+        this.targets = targets;
     }
 
     public record FoodRequest(Long userId, String text, String mealType) {
+    }
+
+    /** Goal, targets and what the user already ate today, for personalised coaching. */
+    private NutritionAiService.CoachContext contextFor(Long userId) {
+        if (userId == null) return new NutritionAiService.CoachContext("MAINTAIN", 2000, 100, 0, 0, null);
+        Optional<User> u = userRepository.findById(userId);
+        if (u.isEmpty()) return new NutritionAiService.CoachContext("MAINTAIN", 2000, 100, 0, 0, null);
+        var t = targets.targetsFor(u.get());
+        List<FoodLog> today = logRepository.findByUserIdAndLogDateOrderByIdAsc(userId, LocalDate.now().toString());
+        return new NutritionAiService.CoachContext(t.goal(), t.calories(), t.proteinG(),
+                today.stream().mapToInt(FoodLog::getCalories).sum(),
+                today.stream().mapToDouble(FoodLog::getProtein).sum(),
+                u.get().getWeightKg());
     }
 
     // Analyse a meal without saving (live preview in the app)
@@ -46,7 +62,7 @@ public class FoodController {
         if (request.text() == null || request.text().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Describe what you ate first."));
         }
-        return ResponseEntity.ok(ai.analyze(request.text(), goalFor(request.userId())));
+        return ResponseEntity.ok(ai.analyze(request.text(), contextFor(request.userId())));
     }
 
     // Analyse and save a meal to MySQL (food_logs + food_log_items)
@@ -60,7 +76,7 @@ public class FoodController {
             return ResponseEntity.badRequest().body(Map.of("message", "Describe what you ate first."));
         }
 
-        Analysis analysis = ai.analyze(request.text(), goalFor(request.userId()));
+        Analysis analysis = ai.analyze(request.text(), contextFor(request.userId()));
         if (analysis.items().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("message",
                     "I couldn't recognise any food. Try e.g. \"2 roti, dal and salad\"."));
@@ -110,7 +126,8 @@ public class FoodController {
                 itemRepository.findByFoodLogIdIn(logs.stream().map(FoodLog::getId).toList())
                         .stream().collect(Collectors.groupingBy(FoodLogItem::getFoodLogId));
 
-        int goal = goalFor(userId);
+        var t = userRepository.findById(userId).map(targets::targetsFor).orElse(null);
+        int goal = t == null ? goalFor(userId) : t.calories();
         int calories = logs.stream().mapToInt(FoodLog::getCalories).sum();
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -122,10 +139,11 @@ public class FoodController {
         result.put("carbs", round1(logs.stream().mapToDouble(FoodLog::getCarbs).sum()));
         result.put("fat", round1(logs.stream().mapToDouble(FoodLog::getFat).sum()));
         result.put("fiber", round1(logs.stream().mapToDouble(FoodLog::getFiber).sum()));
-        // Daily macro targets: 20% protein, 50% carbs, 30% fat
-        result.put("proteinGoal", Math.round(goal * 0.20 / 4));
-        result.put("carbsGoal", Math.round(goal * 0.50 / 4));
-        result.put("fatGoal", Math.round(goal * 0.30 / 9));
+        // Personal macro targets (body weight + goal), or a 20/50/30 split without a body profile
+        result.put("proteinGoal", t == null ? Math.round(goal * 0.20 / 4) : t.proteinG());
+        result.put("carbsGoal", t == null ? Math.round(goal * 0.50 / 4) : t.carbsG());
+        result.put("fatGoal", t == null ? Math.round(goal * 0.30 / 9) : t.fatG());
+        result.put("targets", t);
         result.put("meals", logs.stream().map(l -> view(l, itemsByLog.getOrDefault(l.getId(), List.of()))).toList());
         return result;
     }

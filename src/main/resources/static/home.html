@@ -14,7 +14,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="FitJanta">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0A0D12">
+    <meta name="theme-color" content="#08080A">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.webmanifest">
@@ -33,11 +33,19 @@
         <a href="map.html" class="icon-btn" aria-label="Territory map"><i class="bi bi-geo-alt"></i></a>
     </header>
 
+    <!-- Goal banner -->
+    <a href="coach.html" class="photo-banner text-decoration-none text-reset reveal d1 mb-3" style="min-height:150px">
+        <img src="img/bg-dumbbells.jpg" alt="" style="object-position:center 40%">
+        <span class="goal-badge mb-2" id="goalBadge"><i class="bi bi-bullseye"></i> Stay fit</span>
+        <div class="fj-display fw-800" style="font-size:1.3rem" id="bannerTitle">Earn it today.</div>
+        <div class="small" style="color:#D9D2C3" id="bannerSub">&nbsp;</div>
+    </a>
+
     <!-- Level & streak -->
     <section class="fj-card fj-card-grad reveal d1">
         <div class="d-flex justify-content-between align-items-start">
             <div>
-                <div class="small-caps" style="color:rgba(255,255,255,.8)">Your level</div>
+                <div class="small-caps" style="color:var(--fj-gold-light)">Your level</div>
                 <div class="display-6 fw-800 lh-1 mt-1">Lv <span id="lvl">1</span></div>
             </div>
             <div class="text-end">
@@ -51,7 +59,7 @@
             <span><span id="xpTotal">0</span> XP total</span>
         </div>
         <div class="progress" style="background:rgba(0,0,0,.25);height:10px">
-            <div class="progress-bar" id="xpBar" style="width:0%;background:#fff"></div>
+            <div class="progress-bar bar-grad" id="xpBar" style="width:0%"></div>
         </div>
     </section>
 
@@ -112,6 +120,25 @@
         </div>
     </section>
 
+    <!-- Macro targets -->
+    <section class="fj-card mt-3 reveal d3" id="macroCard">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="small-caps">Today's macros</div>
+            <a href="profile.html" class="small text-gold text-decoration-none fw-semibold" id="macroLink">Your targets <i class="bi bi-chevron-right"></i></a>
+        </div>
+        <div id="macroBars"><div class="skeleton" style="height:60px"></div></div>
+    </section>
+
+    <!-- Coach of the day -->
+    <div class="section-title reveal d3">
+        <h2>Coach of the day</h2>
+        <a href="coach.html">All videos <i class="bi bi-chevron-right"></i></a>
+    </div>
+    <section class="reveal d3 d-flex gap-3 align-items-stretch">
+        <div id="clipOfDay" class="clip-day" style="width:128px;flex-shrink:0"></div>
+        <div class="tip-card flex-grow-1 d-block" style="min-width:0" id="tipOfDay"></div>
+    </section>
+
     <!-- Weekly chart -->
     <section class="fj-card mt-3 reveal d3">
         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -136,8 +163,8 @@
         <a href="leaderboard.html" class="action-tile"><span class="at-icon tint-amber"><i class="bi bi-trophy-fill"></i></span>Ranks</a>
         <a href="map.html" class="action-tile"><span class="at-icon tint-cyan"><i class="bi bi-map-fill"></i></span>Live map</a>
         <a href="feed.html" class="action-tile"><span class="at-icon tint-violet"><i class="bi bi-images"></i></span>Feed</a>
-        <a href="new-post.html" class="action-tile"><span class="at-icon tint-pink"><i class="bi bi-camera-fill"></i></span>Post</a>
         <a href="profile.html" class="action-tile"><span class="at-icon tint-lime"><i class="bi bi-person-fill"></i></span>Profile</a>
+        <a href="coach.html" class="action-tile"><span class="at-icon tint-amber"><i class="bi bi-play-btn-fill"></i></span>Coach</a>
     </section>
 
     <!-- Athletes nearby -->
@@ -172,6 +199,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/fitjanta.js"></script>
+<script src="js/coach-content.js"></script>
 <script>
     const me = FJ.requireUser();
     FJ.nav("home");
@@ -184,6 +212,44 @@
 
     const MEAL_ICON = { Breakfast: "bi-cup-hot-fill", Lunch: "bi-egg-fried", Snack: "bi-apple", Dinner: "bi-moon-stars-fill" };
     const MEAL_TINT = { Breakfast: "tint-amber", Lunch: "tint-orange", Snack: "tint-lime", Dinner: "tint-violet" };
+
+    // Same pick for the whole day, changes tomorrow
+    const dayIndex = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+
+    function renderGoal(s) {
+        const u = s.user, t = s.targets || {};
+        const g = FJ.GOALS[u.goal] || FJ.GOALS.MAINTAIN;
+        $("goalBadge").innerHTML = `<i class="bi ${g.icon}"></i> ${FJ.esc(g.label)}`;
+        $("bannerTitle").textContent = { LOSE_FAT: "Lean, hard, disciplined.", BUILD_MUSCLE: "Build the physique.", STRENGTH: "Move heavy iron.", MAINTAIN: "Stay sharp. Stay strong." }[u.goal] || "Earn it today.";
+        $("bannerSub").textContent = g.blurb;
+
+        // Macro bars against personal targets
+        const eatenP = s.proteinEaten || 0;
+        const rows = [["Protein", eatenP, t.proteinG, "bar-grad"]];
+        const bar = (label, val, goal, cls) => {
+            const pct = goal ? Math.min(100, Math.round(val * 100 / goal)) : 0;
+            return `<div class="mb-2"><div class="d-flex justify-content-between small fw-semibold mb-1"><span>${label}</span>
+                <span class="text-muted"><b class="text-white">${FJ.fmt(Math.round(val))}</b> / ${FJ.fmt(goal || 0)} g</span></div>
+                <div class="progress" style="height:8px"><div class="progress-bar ${cls}" style="width:${pct}%"></div></div></div>`;
+        };
+        let html = rows.map(r => bar(...r)).join("");
+        html += `<div class="d-flex justify-content-between small text-muted mt-2">
+            <span>Carbs <b class="text-white">${FJ.fmt(t.carbsG || 0)} g</b></span>
+            <span>Fat <b class="text-white">${FJ.fmt(t.fatG || 0)} g</b></span>
+            <span><i class="bi bi-droplet"></i> <b class="text-white">${t.waterLitres || 2.5} L</b></span></div>`;
+        if (!t.personalised) html += `<a href="profile.html" class="d-block small text-gold mt-2 text-decoration-none"><i class="bi bi-info-circle me-1"></i>Add your height &amp; weight for exact targets</a>`;
+        $("macroBars").innerHTML = html;
+
+        // Coach clip + tip of the day
+        const clips = FJ_COACH.CBUM_CLIPS;
+        $("clipOfDay").innerHTML = FJ_VIDEO.card(clips[dayIndex % clips.length]);
+        const tips = FJ_COACH.GOAL_TIPS[u.goal] || FJ_COACH.GOAL_TIPS.MAINTAIN;
+        const tip = tips[dayIndex % tips.length];
+        $("tipOfDay").innerHTML = `<div class="small-caps mb-1">${FJ.esc(g.label)} tip</div>
+            <div class="fw-800 mb-1"><i class="bi ${tip.icon} text-gold me-1"></i>${FJ.esc(tip.title)}</div>
+            <div class="small text-muted">${FJ.esc(tip.text)}</div>
+            <a href="coach.html" class="small text-gold fw-semibold text-decoration-none d-inline-block mt-2">More tips <i class="bi bi-chevron-right"></i></a>`;
+    }
 
     async function load() {
         try {
@@ -212,6 +278,7 @@
             FJ.countUp($("minutes"), s.activeMinutes);
             $("distance").textContent = s.distanceToday;
             FJ.countUp($("protein"), s.proteinEaten);
+            renderGoal(s);
         } catch (e) {
             FJ.toast(e.message, "error");
         }
@@ -271,7 +338,7 @@
 
         // Community strip
         try {
-            const posts = (await FJ.api("/api/posts")).slice(0, 8);
+            const posts = (await FJ.api(`/api/posts?viewerId=${me.id}`)).slice(0, 8);
             const strip = $("communityStrip");
             if (!posts.length) {
                 strip.innerHTML = `<a href="new-post.html" class="fj-card flat text-decoration-none text-center flex-shrink-0 d-flex flex-column align-items-center justify-content-center" style="width:100%;min-height:150px">

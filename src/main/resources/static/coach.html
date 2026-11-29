@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Coach · FitJanta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/fitjanta.css" rel="stylesheet">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FitJanta">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#08080A">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<main class="app-shell">
+
+    <header class="app-topbar">
+        <div class="flex-grow-1">
+            <div class="small-caps">Your personal coach</div>
+            <h1 class="title mb-0">Coach</h1>
+        </div>
+        <a href="profile.html" id="meAvatar" class="text-decoration-none" aria-label="Profile"></a>
+    </header>
+
+    <!-- Hero -->
+    <section class="photo-banner reveal d1" style="min-height:190px">
+        <img src="img/bg-deadlift.jpg" alt="">
+        <span class="goal-badge mb-2" id="goalBadge"><i class="bi bi-bullseye"></i> Stay fit</span>
+        <h2 class="fj-display fw-800 mb-1" style="font-size:1.55rem">Train like a champion.</h2>
+        <div class="small" style="color:#D9D2C3">Tips and videos picked for your goal. Change it any time below.</div>
+    </section>
+
+    <!-- Goal switch -->
+    <div class="chip-scroll mt-3 reveal d2" id="goalChips"></div>
+
+    <!-- CBUM clips -->
+    <div class="section-title reveal d2">
+        <h2><i class="bi bi-award-fill text-gold me-1"></i> CBUM: workout clips</h2>
+    </div>
+    <p class="small text-muted mt-n2 mb-2 reveal d2">Short clips from Chris Bumstead's official channel. 6x Classic Physique Mr. Olympia.</p>
+    <section class="video-row reveal d3" id="cbumClips"></section>
+
+    <!-- Goal coaching -->
+    <div class="section-title reveal d3"><h2 id="goalTipsTitle">Your game plan</h2></div>
+    <section id="goalTips" class="reveal d3"></section>
+
+    <div class="section-title"><h2 id="goalVideosTitle">Learn the science</h2></div>
+    <section class="video-row" id="goalVideos"></section>
+
+    <!-- CBUM diet -->
+    <div class="royal-divider"><i class="bi bi-gem"></i></div>
+    <div class="section-title mt-0"><h2><i class="bi bi-egg-fried text-gold me-1"></i> CBUM's muscle-building diet</h2></div>
+    <p class="small text-muted mt-n2 mb-3">How he eats to grow, summarised from his own videos. Tap <i class="bi bi-play-circle"></i> to watch the source.</p>
+    <section id="dietPrinciples"></section>
+
+    <div class="section-title"><h2>Watch: how CBUM eats</h2></div>
+    <section class="video-row" id="cbumNutrition"></section>
+
+    <div class="section-title"><h2>Train with CBUM</h2></div>
+    <section class="video-row" id="cbumTraining"></section>
+
+    <p class="small text-faint mt-4 mb-0">
+        Videos play from YouTube and belong to their creators. Tips are general fitness education, not medical advice.
+        <a href="credits.html" class="text-decoration-none">Credits</a>
+    </p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/fitjanta.js"></script>
+<script src="js/coach-content.js"></script>
+<script>
+    let me = FJ.requireUser();
+    FJ.nav("coach");
+    const $ = id => document.getElementById(id);
+    $("meAvatar").innerHTML = FJ.avatarOf(me, 42, true);
+
+    let goal = me.goal || "MAINTAIN";
+
+    function renderGoal() {
+        const g = FJ.GOALS[goal];
+        $("goalBadge").innerHTML = `<i class="bi ${g.icon}"></i> ${FJ.esc(g.label)}`;
+        $("goalChips").innerHTML = Object.entries(FJ.GOALS).map(([key, v]) =>
+            `<button class="chip ${key === goal ? "active" : ""}" data-goal="${key}"><i class="bi ${v.icon}"></i>${v.label}</button>`).join("");
+        $("goalTipsTitle").textContent = `Game plan: ${g.label.toLowerCase()}`;
+        $("goalTips").innerHTML = FJ_COACH.GOAL_TIPS[goal].map(t => `
+            <div class="tip-card">
+                <span class="tip-ico"><i class="bi ${t.icon}"></i></span>
+                <div><div class="tip-title">${FJ.esc(t.title)}</div><div class="tip-text">${FJ.esc(t.text)}</div></div>
+            </div>`).join("");
+        $("goalVideos").innerHTML = FJ_COACH.GOAL_VIDEOS[goal].map(FJ_VIDEO.card).join("");
+    }
+
+    $("cbumClips").innerHTML = FJ_COACH.CBUM_CLIPS.map(FJ_VIDEO.card).join("");
+    $("cbumNutrition").innerHTML = FJ_COACH.CBUM_NUTRITION.map(FJ_VIDEO.card).join("");
+    $("cbumTraining").innerHTML = FJ_COACH.CBUM_TRAINING.map(FJ_VIDEO.card).join("");
+    $("dietPrinciples").innerHTML = FJ_COACH.CBUM_DIET_PRINCIPLES.map(t => `
+        <div class="tip-card">
+            <span class="tip-ico"><i class="bi ${t.icon}"></i></span>
+            <div class="flex-grow-1"><div class="tip-title">${FJ.esc(t.title)}</div><div class="tip-text">${FJ.esc(t.text)}</div></div>
+            <button class="icon-btn" style="width:38px;height:38px" data-video="${t.video}" aria-label="Watch the source video"><i class="bi bi-play-circle text-gold"></i></button>
+        </div>`).join("");
+
+    $("goalChips").addEventListener("click", async e => {
+        const b = e.target.closest("[data-goal]");
+        if (!b || b.dataset.goal === goal) return;
+        goal = b.dataset.goal;
+        renderGoal();
+        try {
+            me = await FJ.api(`/api/users/${me.id}`, { method: "PUT", body: { goal } });
+            FJ.setUser(me);
+            FJ.toast(`Goal set to "${FJ.goalLabel(goal)}". Your targets are updated.`, "success");
+        } catch (err) { FJ.toast(err.message, "error"); }
+    });
+
+    renderGoal();
+</script>
+</body>
+</html>

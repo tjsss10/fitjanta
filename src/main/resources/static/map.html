@@ -15,7 +15,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="FitJanta">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0A0D12">
+    <meta name="theme-color" content="#08080A">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.webmanifest">
@@ -177,7 +177,7 @@
         if (!data) return;
 
         data.territories.forEach(t => {
-            const color = t.mine ? "#FF5A3C" : FJ.colorFor(t.ownerId);
+            const color = t.mine ? "#D4AF37" : FJ.colorFor(t.ownerId);
             const circle = L.circle([t.latitude, t.longitude], {
                 radius: t.radius * 1000, color, weight: t.mine ? 3 : 2,
                 fillColor: color, fillOpacity: t.mine ? .22 : .12, dashArray: t.mine ? null : "6 6"
@@ -257,7 +257,7 @@
 
         $("tabZones").innerHTML = data.territories.length ? data.territories.map(t => `
             <div class="list-tile" data-zone="${t.id}" style="cursor:pointer">
-                <span class="lt-icon" style="background:${FJ.colorFor(t.ownerId)}22;color:${t.mine ? "#FF5A3C" : FJ.colorFor(t.ownerId)}"><i class="bi bi-flag-fill"></i></span>
+                <span class="lt-icon" style="background:${FJ.colorFor(t.ownerId)}22;color:${t.mine ? "#D4AF37" : FJ.colorFor(t.ownerId)}"><i class="bi bi-flag-fill"></i></span>
                 <span class="lt-body"><span class="lt-title d-block">${FJ.esc(t.name)} ${t.mine ? '<span class="badge rounded-pill tint-orange">Yours</span>' : ""}</span>
                 <span class="lt-sub">${FJ.esc(t.ownerName)} · ${t.radius} km${t.distanceKm != null ? " · " + FJ.fmtDistance(t.distanceKm) : ""}</span></span>
                 ${t.mine ? `<button class="btn btn-sm btn-ghost text-pink" data-release="${t.id}" aria-label="Release"><i class="bi bi-x-circle"></i></button>` : `<i class="bi bi-chevron-right text-muted"></i>`}

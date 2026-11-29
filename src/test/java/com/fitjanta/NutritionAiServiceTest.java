@@ -82,6 +82,28 @@ class NutritionAiServiceTest {
     }
 
     @Test
+    void muscleGoalCoachesProteinPerMeal() {
+        var ctx = new NutritionAiService.CoachContext("BUILD_MUSCLE", 2800, 150, 600, 30, 75.0);
+        Analysis a = ai.analyze("2 roti and sabzi", ctx);
+        assertTrue(a.tips().stream().anyMatch(t -> t.contains("per meal")), "should coach protein per meal");
+        assertTrue(a.tips().stream().anyMatch(t -> t.startsWith("After this meal")), "should show what's left today");
+    }
+
+    @Test
+    void fatLossGoalWarnsAboutHugeMeal() {
+        var ctx = new NutritionAiService.CoachContext("LOSE_FAT", 1800, 160, 0, 0, 80.0);
+        Analysis a = ai.analyze("chicken biryani, 2 naan and gulab jamun", ctx);
+        assertTrue(a.tips().stream().anyMatch(t -> t.startsWith("Fat-loss goal")), a.tips().toString());
+    }
+
+    @Test
+    void gymFoodsAreKnown() {
+        assertEquals(68, kcal("4 egg whites"));
+        assertEquals(220, kcal("1 protein bar"));
+        assertEquals(105, kcal("1 bowl makhana"));
+    }
+
+    @Test
     void misspellingsAreUnderstood() {
         assertEquals(kcal("2 roti"), kcal("2 chapathi"));
         assertEquals(kcal("100g paneer"), kcal("100g panner"));

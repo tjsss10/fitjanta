@@ -13,7 +13,7 @@
 
         body {
             min-height: 100vh;
-            background: #111111;
+            background: #08080A;
             color: #ffffff;
             font-family: Arial, Helvetica, sans-serif;
             display: flex;
@@ -110,6 +110,12 @@
         try {
             const response = await fetch("/api/server-info");
             const info = await response.json();
+            // Served from Vercel: share the Vercel address itself
+            if (/\.vercel\.app$/.test(location.hostname)) {
+                info.urls = [location.origin];
+                info.publicUrl = location.origin;
+                info.cloud = true;
+            }
 
             if (!info.urls || info.urls.length === 0) {
                 document.getElementById("url").innerHTML =
@@ -127,7 +133,7 @@
                     (info.publicUrl.includes("pinggy") ? "&nbsp;&nbsp;&nbsp;If a <b>Caution</b> page appears first, tap <b>Continue</b>.<br>" : "") +
                     "3. Tap <b>Share → Add to Home Screen</b> to get the app icon.<br>" +
                     (info.cloud
-                        ? "<span style='color:#C5F82A'>Permanent link · online 24/7, even when the laptop is off.</span>"
+                        ? "<span style='color:#D4AF37'>Permanent link · online 24/7, even when the laptop is off.</span>"
                         : "<span style='color:#8C96A8'>The link changes each time the public link is restarted.</span>");
             }
 

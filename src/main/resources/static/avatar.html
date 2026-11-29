@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Create avatar · FitJanta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/fitjanta.css" rel="stylesheet">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#08080A">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<main class="app-shell no-nav">
+
+    <header class="app-topbar">
+        <a href="profile.html" class="icon-btn" aria-label="Back"><i class="bi bi-chevron-left"></i></a>
+        <h1 class="title flex-grow-1 text-center">Your avatar</h1>
+        <button class="icon-btn" id="randomBtn" aria-label="Random avatar" data-sound="press"><i class="bi bi-shuffle"></i></button>
+    </header>
+
+    <section class="text-center mt-2 reveal d1">
+        <div class="avatar-stage"><img id="preview" alt="Avatar preview"></div>
+        <div class="small text-muted mt-3">Tap a category, then choose a style</div>
+    </section>
+
+    <div class="chip-scroll mt-3 reveal d2" id="cats"></div>
+
+    <section class="fj-card tight mt-3 reveal d3">
+        <div class="small-caps mb-2" id="catTitle"></div>
+        <div class="d-flex flex-wrap gap-2" id="opts"></div>
+    </section>
+
+    <button class="btn btn-grad w-100 py-3 mt-3" id="saveBtn"><i class="bi bi-check2-circle me-1"></i> Save avatar</button>
+
+    <div class="royal-divider"><span class="small fw-semibold">or</span></div>
+
+    <label class="btn btn-ghost w-100 py-3" for="photoInput"><i class="bi bi-camera me-1"></i> Upload my own photo instead</label>
+    <input type="file" id="photoInput" accept="image/*" class="d-none">
+    <p class="small text-faint text-center mt-3 mb-0">Avatars by DiceBear (Avataaars by Pablo Stanley, free license).</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/fitjanta.js"></script>
+<script>
+    let me = FJ.requireUser();
+    const $ = id => document.getElementById(id);
+    const BASE = "https://api.dicebear.com/9.x/avataaars/svg";
+
+    const CATS = [
+        ["skinColor", "Skin tone", "bi-palette", "color"],
+        ["top", "Hair & headwear", "bi-scissors", "img"],
+        ["hairColor", "Hair colour", "bi-droplet", "color"],
+        ["facialHair", "Beard", "bi-person", "img"],
+        ["facialHairColor", "Beard colour", "bi-droplet-half", "color"],
+        ["eyes", "Eyes", "bi-eye", "img"],
+        ["eyebrows", "Brows", "bi-dash-lg", "img"],
+        ["mouth", "Mouth", "bi-emoji-smile", "img"],
+        ["accessories", "Glasses", "bi-eyeglasses", "img"],
+        ["clothing", "Outfit", "bi-person-standing", "img"],
+        ["clothesColor", "Outfit colour", "bi-brush", "color"],
+        ["backgroundColor", "Background", "bi-circle-half", "color"]
+    ];
+
+    let options = {}, config = {}, cat = "top";
+
+    // Same URL format as the server's AvatarService
+    function url(c, size = 160) {
+        const p = new URLSearchParams({ seed: "fjpreview", size });
+        p.set("skinColor", c.skinColor); p.set("top", c.top); p.set("hairColor", c.hairColor);
+        if (c.facialHair === "none") p.set("facialHairProbability", "0");
+        else { p.set("facialHair", c.facialHair); p.set("facialHairColor", c.facialHairColor); p.set("facialHairProbability", "100"); }
+        p.set("eyes", c.eyes); p.set("eyebrows", c.eyebrows); p.set("mouth", c.mouth);
+        if (c.accessories === "none") p.set("accessoriesProbability", "0");
+        else { p.set("accessories", c.accessories); p.set("accessoriesProbability", "100"); }
+        p.set("clothing", c.clothing); p.set("clothesColor", c.clothesColor); p.set("backgroundColor", c.backgroundColor);
+        p.set("radius", "50");
+        return BASE + "?" + p.toString();
+    }
+
+    function render() {
+        $("preview").src = url(config, 256);
+        $("cats").innerHTML = CATS.map(([k, label, icon]) =>
+            `<button class="chip ${k === cat ? "active" : ""}" data-cat="${k}"><i class="bi ${icon}"></i>${label}</button>`).join("");
+        const [, label, , kind] = CATS.find(c => c[0] === cat);
+        $("catTitle").textContent = label;
+        $("opts").innerHTML = options[cat].map(v => kind === "color"
+            ? `<span class="swatch ${config[cat] === v ? "active" : ""}" data-v="${v}" style="background:#${v}" role="button" aria-label="${v}"></span>`
+            : `<span class="opt-thumb ${config[cat] === v ? "active" : ""}" data-v="${v}" role="button" aria-label="${v}">
+                   <img src="${url({ ...config, [cat]: v }, 96)}" alt="" loading="lazy"></span>`).join("");
+    }
+
+    $("cats").addEventListener("click", e => {
+        const b = e.target.closest("[data-cat]");
+        if (!b) return;
+        cat = b.dataset.cat;
+        render();
+    });
+
+    $("opts").addEventListener("click", e => {
+        const o = e.target.closest("[data-v]");
+        if (!o) return;
+        config[cat] = o.dataset.v;
+        FJ.sound.play("tick");
+        render();
+    });
+
+    $("randomBtn").addEventListener("click", () => {
+        for (const k of Object.keys(options)) config[k] = options[k][Math.floor(Math.random() * options[k].length)];
+        render();
+    });
+
+    $("saveBtn").addEventListener("click", async () => {
+        const btn = $("saveBtn");
+        FJ.setLoading(btn, true, "Saving avatar");
+        try {
+            me = await FJ.api(`/api/users/${me.id}/avatar-builder`, { method: "PUT", body: { config } });
+            FJ.setUser(me);
+            FJ.celebrate("Looking strong!", "Your new avatar is live");
+            setTimeout(() => location.href = "profile.html", 1300);
+        } catch (e) {
+            FJ.toast(e.message, "error");
+            FJ.setLoading(btn, false);
+        }
+    });
+
+    $("photoInput").addEventListener("change", async () => {
+        const file = $("photoInput").files[0];
+        if (!file) return;
+        const btn = document.querySelector('label[for="photoInput"]');
+        btn.innerHTML = `<span class="plate-spinner me-2"></span>Uploading photo`;
+        try {
+            const blob = await FJ.compressImage(file, 640, 0.88);
+            const form = new FormData();
+            form.append("image", blob, "avatar.jpg");
+            me = await FJ.api(`/api/users/${me.id}/avatar`, { method: "POST", form });
+            FJ.setUser(me);
+            FJ.toast("Profile photo updated", "success");
+            setTimeout(() => location.href = "profile.html", 600);
+        } catch (e) {
+            FJ.toast(e.message, "error");
+            btn.innerHTML = `<i class="bi bi-camera me-1"></i> Upload my own photo instead`;
+        }
+    });
+
+    (async () => {
+        try {
+            const [o, c] = await Promise.all([
+                FJ.api("/api/users/avatar-options"),
+                FJ.api(`/api/users/${me.id}/avatar-builder`)
+            ]);
+            options = o.options;
+            config = c.config;
+            render();
+        } catch (e) { FJ.toast(e.message, "error"); }
+    })();
+</script>
+</body>
+</html>

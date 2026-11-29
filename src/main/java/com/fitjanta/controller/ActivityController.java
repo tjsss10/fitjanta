@@ -20,10 +20,27 @@ public class ActivityController {
 
     private final ActivityRepository activityRepository;
     private final UserRepository userRepository;
+    private final com.fitjanta.service.FitnessTargetsService targets;
 
-    public ActivityController(ActivityRepository activityRepository, UserRepository userRepository) {
+    public ActivityController(ActivityRepository activityRepository, UserRepository userRepository,
+                              com.fitjanta.service.FitnessTargetsService targets) {
         this.activityRepository = activityRepository;
         this.userRepository = userRepository;
+        this.targets = targets;
+    }
+
+    // Live preview for the app (same formula as saving)
+    @GetMapping("/estimate")
+    public Map<String, Object> estimate(@RequestParam Long userId, @RequestParam String type,
+                                        @RequestParam(defaultValue = "0") double distance,
+                                        @RequestParam(defaultValue = "0") int duration) {
+        Double kg = userRepository.findById(userId).map(User::getWeightKg).orElse(null);
+        Activity a = new Activity();
+        a.setType(type);
+        a.setDistance(distance);
+        a.setDuration(duration);
+        return Map.of("calories", targets.caloriesBurned(type, distance, duration, kg),
+                "xp", calculateXp(a), "weightKg", kg == null ? 70 : kg, "weightKnown", kg != null);
     }
 
     // Save activity, estimate calories burned, update XP, level and streak
@@ -43,12 +60,11 @@ public class ActivityController {
 
         String today = LocalDate.now().toString();
         activity.setDate(today);
-        if (activity.getCalories() <= 0) {
-            activity.setCalories(estimateCalories(activity));
-        }
-        Activity saved = activityRepository.save(activity);
-
         User user = found.get();
+        // Always calculated on the server: MET x body weight x hours
+        activity.setCalories(targets.caloriesBurned(activity.getType(), activity.getDistance(),
+                activity.getDuration(), user.getWeightKg()));
+        Activity saved = activityRepository.save(activity);
         int earnedXp = calculateXp(activity);
         int oldLevel = Math.max(1, user.getLevel());
 
@@ -108,20 +124,4 @@ public class ActivityController {
         return xp;
     }
 
-    /** Approximate calories burned for a 65 kg person. */
-    private int estimateCalories(Activity activity) {
-        String type = activity.getType() == null ? "" : activity.getType().toLowerCase();
-        double km = activity.getDistance();
-        int min = activity.getDuration();
-        double kcal = switch (type) {
-            case "walking" -> km > 0 ? km * 55 : min * 4.5;
-            case "running" -> km > 0 ? km * 68 : min * 11;
-            case "cycling" -> km > 0 ? km * 30 : min * 7.5;
-            case "swimming" -> min * 9;
-            case "workout", "gym" -> min * 7;
-            case "yoga" -> min * 3.5;
-            default -> min * 5;
-        };
-        return (int) Math.round(kcal);
-    }
 }

@@ -34,13 +34,61 @@ public class PostController {
     private final UserRepository userRepository;
     private final CommentRepository commentRepository;
     private final ImageStorageService images;
+    private final com.fitjanta.repository.PostLikeRepository likeRepository;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
-                          CommentRepository commentRepository, ImageStorageService images) {
+                          CommentRepository commentRepository, ImageStorageService images,
+                          com.fitjanta.repository.PostLikeRepository likeRepository) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.commentRepository = commentRepository;
         this.images = images;
+        this.likeRepository = likeRepository;
+    }
+
+    public record LikeRequest(Long userId) {
+    }
+
+    public record Liker(Long userId, String name, String avatarUrl) {
+    }
+
+    // Like / unlike a post (toggle)
+    @PostMapping("/{postId}/like")
+    public ResponseEntity<?> toggleLike(@PathVariable Long postId, @RequestBody LikeRequest req) {
+        if (req == null || req.userId() == null || !userRepository.existsById(req.userId())) {
+            return error("Please log in again.");
+        }
+        if (!postRepository.existsById(postId)) {
+            return ResponseEntity.status(404).body(Map.of("message", "This post was deleted."));
+        }
+        Optional<com.fitjanta.model.PostLike> existing = likeRepository.findByPostIdAndUserId(postId, req.userId());
+        boolean liked;
+        if (existing.isPresent()) {
+            likeRepository.delete(existing.get());
+            liked = false;
+        } else {
+            com.fitjanta.model.PostLike like = new com.fitjanta.model.PostLike();
+            like.setPostId(postId);
+            like.setUserId(req.userId());
+            try {
+                likeRepository.save(like);
+            } catch (org.springframework.dao.DataIntegrityViolationException alreadyLiked) {
+                // double tap race: already liked
+            }
+            liked = true;
+        }
+        return ResponseEntity.ok(Map.of("liked", liked, "likeCount", likeRepository.countByPostId(postId)));
+    }
+
+    // Who liked a post (latest 20)
+    @GetMapping("/{postId}/likes")
+    public List<Liker> likers(@PathVariable Long postId) {
+        List<com.fitjanta.model.PostLike> likes = likeRepository.findTop20ByPostIdOrderByIdDesc(postId);
+        Map<Long, User> users = usersById(likes.stream().map(com.fitjanta.model.PostLike::getUserId).toList());
+        return likes.stream().map(l -> {
+            User u = users.get(l.getUserId());
+            return new Liker(l.getUserId(), u == null ? "FitJanta member" : u.getName(), u == null ? null : u.getAvatarUrl());
+        }).toList();
     }
 
     public record CommentView(Long id, Long postId, Long userId, String userName, String userAvatar,
@@ -49,7 +97,8 @@ public class PostController {
 
     public record PostView(Long id, Long userId, String userName, String userCity, String userAvatar, int userLevel,
                            String caption, String imageUrl, LocalDateTime createdAt,
-                           long commentCount, List<CommentView> latestComments) {
+                           long commentCount, List<CommentView> latestComments,
+                           long likeCount, boolean likedByMe) {
     }
 
     public record CommentRequest(Long userId, String text) {
@@ -85,25 +134,25 @@ public class PostController {
         post.setImagePath(imagePath);
         post = postRepository.save(post);
 
-        return ResponseEntity.ok(views(List.of(post)).get(0));
+        return ResponseEntity.ok(views(List.of(post), userId).get(0));
     }
 
-    // Community feed, newest first
+    // Community feed, newest first (viewerId marks the posts this user liked)
     @GetMapping
-    public List<PostView> feed() {
-        return views(postRepository.findAllByOrderByIdDesc());
+    public List<PostView> feed(@RequestParam(required = false) Long viewerId) {
+        return views(postRepository.findAllByOrderByIdDesc(), viewerId);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> one(@PathVariable Long id) {
+    public ResponseEntity<?> one(@PathVariable Long id, @RequestParam(required = false) Long viewerId) {
         return postRepository.findById(id)
-                .<ResponseEntity<?>>map(p -> ResponseEntity.ok(views(List.of(p)).get(0)))
+                .<ResponseEntity<?>>map(p -> ResponseEntity.ok(views(List.of(p), viewerId).get(0)))
                 .orElse(ResponseEntity.status(404).body(Map.of("message", "Post not found.")));
     }
 
     @GetMapping("/user/{userId}")
-    public List<PostView> byUser(@PathVariable Long userId) {
-        return views(postRepository.findByUserIdOrderByIdDesc(userId));
+    public List<PostView> byUser(@PathVariable Long userId, @RequestParam(required = false) Long viewerId) {
+        return views(postRepository.findByUserIdOrderByIdDesc(userId), viewerId);
     }
 
     @DeleteMapping("/{id}")
@@ -115,6 +164,7 @@ public class PostController {
         }
         images.delete(post.get().getImagePath());
         commentRepository.deleteByPostId(id);
+        likeRepository.deleteByPostId(id);
         postRepository.deleteById(id);
         return ResponseEntity.ok(Map.of("deleted", id));
     }
@@ -171,7 +221,7 @@ public class PostController {
 
     // ------------------------------------------------------------------
 
-    private List<PostView> views(List<Post> posts) {
+    private List<PostView> views(List<Post> posts, Long viewerId) {
         if (posts.isEmpty()) return List.of();
         List<Long> postIds = posts.stream().map(Post::getId).toList();
 
@@ -179,6 +229,11 @@ public class PostController {
         for (Object[] row : commentRepository.countByPostIds(postIds)) {
             counts.put((Long) row[0], (Long) row[1]);
         }
+        Map<Long, Long> likeCounts = new HashMap<>();
+        for (Object[] row : likeRepository.countByPostIds(postIds)) {
+            likeCounts.put((Long) row[0], (Long) row[1]);
+        }
+        Set<Long> likedByViewer = viewerId == null ? Set.of() : new HashSet<>(likeRepository.likedPostIds(viewerId, postIds));
         Map<Long, List<Comment>> commentsByPost = commentRepository.findByPostIdIn(postIds).stream()
                 .collect(Collectors.groupingBy(Comment::getPostId));
 
@@ -200,7 +255,8 @@ public class PostController {
                     u == null ? null : u.getAvatarUrl(),
                     u == null ? 1 : Math.max(1, u.getLevel()),
                     p.getCaption(), p.getImagePath(), p.getCreatedAt(),
-                    counts.getOrDefault(p.getId(), 0L), latest);
+                    counts.getOrDefault(p.getId(), 0L), latest,
+                    likeCounts.getOrDefault(p.getId(), 0L), likedByViewer.contains(p.getId()));
         }).toList();
     }
 

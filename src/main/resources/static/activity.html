@@ -14,7 +14,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="FitJanta">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0A0D12">
+    <meta name="theme-color" content="#08080A">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.webmanifest">
@@ -86,6 +86,7 @@
             </div>
         </div>
         <div class="small text-center mt-3" style="opacity:.85" id="paceText">&nbsp;</div>
+        <div class="small text-center mt-1" style="opacity:.7" id="weightNote">&nbsp;</div>
     </section>
 
     <button class="btn btn-lime w-100 py-3 mt-3 fs-6" id="saveBtn"><i class="bi bi-check2-circle me-1"></i> Save workout</button>
@@ -121,6 +122,25 @@
     const state = { distance: 3, duration: 30 };
     const type = () => document.querySelector('input[name="type"]:checked').value;
 
+    // Exact number from the server (MET x your body weight x time), debounced
+    let estTimer, estSeq = 0;
+    function exactEstimate(tp, d, m) {
+        clearTimeout(estTimer);
+        estTimer = setTimeout(async () => {
+            const seq = ++estSeq;
+            try {
+                const r = await FJ.api(`/api/activities/estimate?userId=${me.id}&type=${encodeURIComponent(tp)}&distance=${d}&duration=${m}`);
+                if (seq !== estSeq) return;
+                $("kcalPreview").textContent = FJ.fmt(r.calories);
+                $("xpPreview").textContent = r.xp;
+                const note = document.getElementById("weightNote");
+                if (note) note.innerHTML = r.weightKnown
+                    ? `Based on your ${r.weightKg} kg body weight`
+                    : `Using 70 kg. <a href="profile.html" class="text-gold">Add your weight</a> for exact numbers`;
+            } catch (e) { /* keep the local estimate */ }
+        }, 250);
+    }
+
     function render() {
         const t = TYPES[type()];
         $("distanceCard").classList.toggle("opacity-50", !t.usesDistance);
@@ -131,7 +151,8 @@
         $("durationVal").textContent = m;
         $("distanceRange").value = state.distance;
         $("durationRange").value = m;
-        $("kcalPreview").textContent = FJ.fmt(Math.round(t.kcal(d, m)));
+        $("kcalPreview").textContent = "~" + FJ.fmt(Math.round(t.kcal(d, m)));
+        exactEstimate(type(), d, m);
         let xp = Math.floor(t.xp(d, m));
         if (xp === 0) xp = Math.max(10, m);
         $("xpPreview").textContent = xp;

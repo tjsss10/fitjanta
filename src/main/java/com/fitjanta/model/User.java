@@ -43,6 +43,7 @@ public class User {
     private LocalDateTime createdAt;
 
     // Profile photo, e.g. /uploads/avatars/<uuid>.jpg
+    @Column(length = 1000)
     private String avatarPath;
 
     // Last location shared on the map (null until the user shares it)
@@ -52,6 +53,26 @@ public class User {
 
     // Whether other users can see this user on the map
     private Boolean shareLocation;
+
+    // ---- Body profile (used to calculate calorie & macro targets) ----
+    // LOSE_FAT, BUILD_MUSCLE, STRENGTH, MAINTAIN
+    @Column(length = 20)
+    private String goal;
+    // MALE, FEMALE
+    @Column(length = 10)
+    private String sex;
+    private Integer age;
+    private Double heightCm;
+    private Double weightKg;
+    // SEDENTARY, LIGHT, MODERATE, ACTIVE, ATHLETE
+    @Column(length = 12)
+    private String activityLevel;
+    // true = daily calories calculated from the body profile
+    private Boolean autoCalories;
+
+    // Avatar builder choices (JSON), used to rebuild the avatar
+    @Column(length = 1000)
+    private String avatarConfig;
 
     public User() {
     }
@@ -129,4 +150,28 @@ public class User {
 
     public boolean isShareLocation() { return shareLocation == null || shareLocation; }
     public void setShareLocation(Boolean shareLocation) { this.shareLocation = shareLocation; }
+
+    public String getGoal() { return goal == null ? "MAINTAIN" : goal; }
+    public void setGoal(String goal) { this.goal = goal; }
+
+    public String getSex() { return sex; }
+    public void setSex(String sex) { this.sex = sex; }
+
+    public Integer getAge() { return age; }
+    public void setAge(Integer age) { this.age = age; }
+
+    public Double getHeightCm() { return heightCm; }
+    public void setHeightCm(Double heightCm) { this.heightCm = heightCm; }
+
+    public Double getWeightKg() { return weightKg; }
+    public void setWeightKg(Double weightKg) { this.weightKg = weightKg; }
+
+    public String getActivityLevel() { return activityLevel == null ? "MODERATE" : activityLevel; }
+    public void setActivityLevel(String activityLevel) { this.activityLevel = activityLevel; }
+
+    public boolean isAutoCalories() { return autoCalories != null && autoCalories; }
+    public void setAutoCalories(Boolean autoCalories) { this.autoCalories = autoCalories; }
+
+    public String getAvatarConfig() { return avatarConfig; }
+    public void setAvatarConfig(String avatarConfig) { this.avatarConfig = avatarConfig; }
 }

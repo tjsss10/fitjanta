@@ -101,12 +101,12 @@ const FJ = (() => {
     }
 
     const AVATAR_GRADIENTS = [
-        "linear-gradient(135deg,#FF8A2B,#FF2E7E)",
-        "linear-gradient(135deg,#8B5CF6,#38D9F5)",
-        "linear-gradient(135deg,#22C55E,#C5F82A)",
-        "linear-gradient(135deg,#F59E0B,#EF4444)",
-        "linear-gradient(135deg,#06B6D4,#3B82F6)",
-        "linear-gradient(135deg,#EC4899,#8B5CF6)"
+        "linear-gradient(135deg,#F6E2A0,#9C7623)",
+        "linear-gradient(135deg,#3A3A40,#121214)",
+        "linear-gradient(135deg,#B23A48,#5C1A22)",
+        "linear-gradient(135deg,#7FCB9B,#2E6B4A)",
+        "linear-gradient(135deg,#9DB8C9,#3F5A6B)",
+        "linear-gradient(135deg,#A98FD6,#4A3A6E)"
     ];
 
     // Avatar: profile photo if the user has one, otherwise coloured initials
@@ -132,7 +132,7 @@ const FJ = (() => {
     }
 
     function colorFor(id) {
-        const palette = ["#FF5A3C", "#8B5CF6", "#22C55E", "#38D9F5", "#FFC23D", "#EC4899", "#3B82F6", "#F97316"];
+        const palette = ["#D4AF37", "#A98FD6", "#7FCB9B", "#9DB8C9", "#E6C77A", "#C0495A", "#6E8FD8", "#C98B4E"];
         return palette[Math.abs(Number(id) || 0) % palette.length];
     }
 
@@ -185,7 +185,7 @@ const FJ = (() => {
             ["food", "food.html", "bi-egg-fried", "Food AI"],
             ["post", "new-post.html", "bi-plus-lg", ""],
             ["feed", "feed.html", "bi-images", "Feed"],
-            ["profile", "profile.html", "bi-person-fill", "Profile"]
+            ["coach", "coach.html", "bi-trophy-fill", "Coach"]
         ];
         const html = items.map(([key, href, icon, label]) => key === "post"
             ? `<a href="${href}" class="nav-plus" aria-label="New post"><span><i class="bi ${icon}"></i></span></a>`
@@ -197,7 +197,90 @@ const FJ = (() => {
         document.body.appendChild(el);
     }
 
+    // ------------------------------------------------------------------
+    // Sound effects: synthesised with the Web Audio API (no audio files).
+    // Low, warm, metallic tones that feel like a premium gym, not a game.
+    // ------------------------------------------------------------------
+    const sound = (() => {
+        let ctx = null;
+        const KEY = "fjSound";
+        const enabled = () => { try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } };
+        const setEnabled = on => { try { localStorage.setItem(KEY, on ? "on" : "off"); } catch (e) { /* ignore */ } };
+
+        function ac() {
+            if (!ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                ctx = new AC();
+            }
+            if (ctx.state === "suspended") ctx.resume();
+            return ctx;
+        }
+
+        function tone(freq, start, dur, type = "sine", vol = 0.1, endFreq = null) {
+            const c = ac(); if (!c) return;
+            const t = c.currentTime + start;
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(freq, t);
+            if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            o.connect(g).connect(c.destination);
+            o.start(t); o.stop(t + dur + 0.02);
+        }
+
+        function noise(start, dur, vol = 0.05, cutoff = 900) {
+            const c = ac(); if (!c) return;
+            const len = Math.floor(c.sampleRate * dur);
+            const buf = c.createBuffer(1, len, c.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+            const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+            f.type = "lowpass"; f.frequency.value = cutoff;
+            g.gain.value = vol;
+            src.buffer = buf;
+            src.connect(f).connect(g).connect(c.destination);
+            src.start(c.currentTime + start);
+        }
+
+        const SOUNDS = {
+            // soft rubber-plate "thock"
+            tap: () => { tone(170, 0, 0.07, "sine", 0.09, 95); noise(0, 0.03, 0.025, 1200); },
+            // deeper press for main actions: like setting a dumbbell down
+            press: () => { tone(120, 0, 0.12, "sine", 0.13, 65); tone(240, 0, 0.05, "triangle", 0.03); noise(0, 0.05, 0.04, 700); },
+            // metallic plate clink for likes
+            like: () => { [1320, 2210, 3370].forEach((f, i) => tone(f, 0, 0.32 - i * 0.07, "sine", 0.05 - i * 0.012)); tone(160, 0, 0.06, "sine", 0.05, 90); },
+            // warm gold chime for achievements
+            success: () => { tone(523.25, 0, 0.45, "triangle", 0.07); tone(659.25, 0.09, 0.5, "triangle", 0.06); tone(783.99, 0.18, 0.7, "triangle", 0.055); },
+            // low double thud for errors
+            error: () => { tone(110, 0, 0.12, "sine", 0.12, 80); tone(98, 0.14, 0.16, "sine", 0.12, 70); },
+            // whisper-quiet tick for tabs & chips
+            tick: () => tone(900, 0, 0.03, "sine", 0.025)
+        };
+
+        function play(name) {
+            if (!enabled()) return;
+            try { (SOUNDS[name] || SOUNDS.tap)(); } catch (e) { /* audio unavailable */ }
+        }
+
+        // One listener for the whole app: every button and link gets a sound
+        document.addEventListener("click", e => {
+            const el = e.target.closest("button, a, .chip, label[for], [data-sound]");
+            if (!el || el.disabled) return;
+            if (el.dataset.sound === "none") return;
+            const name = el.dataset.sound
+                || (el.classList.contains("btn-grad") || el.classList.contains("btn-lime") ? "press"
+                    : el.classList.contains("chip") || el.matches("[data-bs-toggle='pill'], .nav-link") ? "tick" : "tap");
+            play(name);
+        }, true);
+
+        return { play, enabled, setEnabled };
+    })();
+
     function toast(message, type = "info") {
+        if (type === "error") sound.play("error");
         let box = document.getElementById("fjToasts");
         if (!box) {
             box = document.createElement("div");
@@ -250,7 +333,8 @@ const FJ = (() => {
             </div>`;
         document.body.appendChild(overlay);
 
-        const colors = ["#FF8A2B", "#FF2E7E", "#C5F82A", "#38D9F5", "#8B5CF6", "#FFC23D"];
+        sound.play("success");
+        const colors = ["#F6E2A0", "#D4AF37", "#9C7623", "#F4EFE6", "#B23A48", "#E6C77A"];
         for (let i = 0; i < 60; i++) {
             const c = document.createElement("span");
             c.className = "confetti";
@@ -272,7 +356,8 @@ const FJ = (() => {
         if (loading) {
             button.dataset.label = button.innerHTML;
             button.disabled = true;
-            button.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${esc(text || "Please wait")}`;
+            const dark = button.classList.contains("btn-grad") || button.classList.contains("btn-lime");
+            button.innerHTML = `<span class="plate-spinner ${dark ? "dark" : ""} me-2"></span>${esc(text || "Please wait")}`;
         } else {
             button.disabled = false;
             if (button.dataset.label) button.innerHTML = button.dataset.label;
@@ -321,9 +406,27 @@ const FJ = (() => {
         return ACTIVITY_META[type] || { icon: "bi-activity", tint: "tint-orange" };
     }
 
+    // Fitness goals used across the app
+    const GOALS = {
+        LOSE_FAT: { label: "Lose fat", icon: "bi-fire", blurb: "Lean down while keeping your muscle" },
+        BUILD_MUSCLE: { label: "Build muscle", icon: "bi-lightning-charge-fill", blurb: "Grow size with a lean surplus" },
+        STRENGTH: { label: "Get stronger", icon: "bi-trophy-fill", blurb: "Lift heavier with smart programming" },
+        MAINTAIN: { label: "Stay fit", icon: "bi-heart-pulse-fill", blurb: "Stay lean, healthy and consistent" }
+    };
+
+    function goalLabel(goal) {
+        return (GOALS[goal] || GOALS.MAINTAIN).label;
+    }
+
+    // Installable app (PWA): register the service worker on secure origins
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { /* optional */ }));
+    }
+
     return {
         user, setUser, logout, requireUser, refreshUser, api,
         esc, initials, avatar, avatarOf, profileHref, colorFor, distanceKm, fmtDistance, timeAgo, greeting, fmt, brand, nav, toast, haptic,
-        countUp, celebrate, setLoading, compressImage, formatCaption, activityMeta
+        countUp, celebrate, setLoading, compressImage, formatCaption, activityMeta, sound, goalLabel,
+        GOALS
     };
 })();

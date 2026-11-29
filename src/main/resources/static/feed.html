@@ -14,7 +14,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="FitJanta">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0A0D12">
+    <meta name="theme-color" content="#08080A">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.webmanifest">
@@ -90,6 +90,8 @@
         </div>`;
     }
 
+    const likesText = n => `${FJ.fmt(n)} like${n === 1 ? "" : "s"}`;
+
     function postCard(p, i) {
         const mine = p.userId === me.id;
         const long = (p.caption || "").length > 140 || (p.caption || "").split("\n").length > 3;
@@ -108,13 +110,15 @@
                         <li><button class="dropdown-item text-danger" data-delete="${p.id}"><i class="bi bi-trash3 me-2"></i>Delete post</button></li>
                     </ul></div>` : ""}
             </div>
-            <div class="post-media" data-comments-dbl="${p.id}">
+            <div class="post-media" data-like-dbl="${p.id}" style="position:relative">
                 <img src="${FJ.esc(p.imageUrl)}" alt="Post by ${FJ.esc(p.userName)}" loading="lazy" onload="this.classList.add('loaded')">
             </div>
             <div class="post-actions">
+                <button class="pa-btn like-btn ${p.likedByMe ? "liked" : ""}" data-like="${p.id}" data-sound="none" aria-label="Like" aria-pressed="${!!p.likedByMe}"><i class="bi ${p.likedByMe ? "bi-heart-fill" : "bi-heart"}"></i><span class="lc">${p.likeCount || ""}</span></button>
                 <button class="pa-btn" data-comments="${p.id}" aria-label="Comments"><i class="bi bi-chat"></i><span class="cc">${p.commentCount || ""}</span></button>
                 <a class="pa-btn ms-auto text-decoration-none" href="${href}" aria-label="View profile"><i class="bi bi-person-circle"></i></a>
             </div>
+            <div class="px-3 small fw-bold likes-line" ${p.likeCount ? "" : 'style="display:none"'}>${likesText(p.likeCount)}</div>
             ${p.caption ? `<div class="post-body pt-1">
                 <div class="caption ${long ? "clamp" : ""}"><a class="user-link fw-bold me-1" href="${href}">${FJ.esc(p.userName.split(" ")[0])}</a>${FJ.formatCaption(p.caption)}</div>
                 ${long ? `<button class="more mt-1" data-more>more</button>` : ""}
@@ -125,7 +129,7 @@
 
     async function load() {
         try {
-            posts = await FJ.api("/api/posts");
+            posts = await FJ.api(`/api/posts?viewerId=${me.id}`);
             const feed = $("feed");
             if (!posts.length) {
                 feed.innerHTML = `<div class="fj-card empty-state">
@@ -259,10 +263,74 @@
         }
     });
 
-    // Double-tap a photo to open its comments
-    $("feed").addEventListener("dblclick", e => {
-        const m = e.target.closest("[data-comments-dbl]");
-        if (m) openComments(Number(m.dataset.commentsDbl));
+    // ---------------- Likes ----------------
+
+    function paintLike(postId) {
+        const post = posts.find(x => x.id === postId);
+        const card = document.getElementById("post-" + postId);
+        if (!post || !card) return;
+        const b = card.querySelector("[data-like]");
+        b.classList.toggle("liked", post.likedByMe);
+        b.setAttribute("aria-pressed", post.likedByMe);
+        b.querySelector("i").className = "bi " + (post.likedByMe ? "bi-heart-fill" : "bi-heart");
+        b.querySelector(".lc").textContent = post.likeCount || "";
+        const line = card.querySelector(".likes-line");
+        line.textContent = likesText(post.likeCount);
+        line.style.display = post.likeCount ? "" : "none";
+    }
+
+    const liking = new Set();
+    async function toggleLike(postId, forceLike) {
+        const post = posts.find(x => x.id === postId);
+        if (!post || liking.has(postId)) return;
+        if (forceLike && post.likedByMe) return;
+        // Optimistic update, then confirm with the server's numbers
+        const before = { likedByMe: post.likedByMe, likeCount: post.likeCount };
+        post.likedByMe = !post.likedByMe;
+        post.likeCount = Math.max(0, (post.likeCount || 0) + (post.likedByMe ? 1 : -1));
+        paintLike(postId);
+        if (post.likedByMe) {
+            FJ.sound.play("like");
+            const icon = document.querySelector(`#post-${postId} [data-like] i`);
+            icon.classList.remove("like-pop"); void icon.offsetWidth; icon.classList.add("like-pop");
+        }
+        FJ.haptic();
+        liking.add(postId);
+        try {
+            const r = await FJ.api(`/api/posts/${postId}/like`, { method: "POST", body: { userId: me.id } });
+            post.likedByMe = r.liked; post.likeCount = r.likeCount;
+        } catch (err) {
+            Object.assign(post, before);
+            FJ.toast(err.message, "error");
+        } finally {
+            liking.delete(postId);
+            paintLike(postId);
+        }
+    }
+
+    $("feed").addEventListener("click", e => {
+        const l = e.target.closest("[data-like]");
+        if (l) toggleLike(Number(l.dataset.like));
+    });
+
+    // Double-tap a photo to like it (like Instagram)
+    let lastTap = { id: 0, t: 0 };
+    function burst(media) {
+        const h = document.createElement("i");
+        h.className = "bi bi-heart-fill like-burst";
+        h.style.color = "var(--fj-gold-light)";
+        media.appendChild(h);
+        setTimeout(() => h.remove(), 950);
+    }
+    $("feed").addEventListener("pointerup", e => {
+        const m = e.target.closest("[data-like-dbl]");
+        if (!m) return;
+        const id = Number(m.dataset.likeDbl), now = Date.now();
+        if (lastTap.id === id && now - lastTap.t < 320) {
+            burst(m);
+            toggleLike(id, true);
+            lastTap = { id: 0, t: 0 };
+        } else lastTap = { id, t: now };
     });
 
     $("refreshBtn").addEventListener("click", () => { FJ.haptic(); load(); });
