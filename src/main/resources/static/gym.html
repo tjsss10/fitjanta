@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Gym check-in · FitJanta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/fitjanta.css" rel="stylesheet">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FitJanta">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#08080A">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+</head>
+<body>
+
+<main class="app-shell">
+    <header class="app-topbar no-print">
+        <a href="gyms.html" class="icon-btn" aria-label="All gyms"><i class="bi bi-arrow-left"></i></a>
+        <div class="flex-grow-1">
+            <div class="small-caps" id="gArea">Gym</div>
+            <h1 class="title mb-0" id="gName">Loading…</h1>
+        </div>
+    </header>
+
+    <section id="body" class="no-print"><div class="skeleton" style="height:220px"></div></section>
+
+    <!-- Printable QR poster -->
+    <section id="poster" class="gym-poster" hidden>
+        <div class="gp-brand">FitJanta</div>
+        <div class="gp-title">Check in here</div>
+        <div class="gp-name" id="pName"></div>
+        <div class="gp-qr" id="pQr"></div>
+        <div class="gp-steps">Scan with your phone camera · Allow location · Tap Check in</div>
+        <div class="gp-code">Gym code <b id="pCode"></b></div>
+        <div class="gp-foot">Every verified visit earns XP and counts for your gym on the FitJanta leaderboard.</div>
+    </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/fitjanta.js"></script>
+<script>
+    const code = (new URLSearchParams(location.search).get("code") || "").trim().toUpperCase();
+    // Scanning the poster while logged out: come back here after logging in
+    if (!localStorage.getItem("fitjantaUser")) {
+        try { sessionStorage.setItem("fjAfterLogin", location.pathname + location.search); } catch (e) { /* storage blocked */ }
+    }
+    const me = FJ.requireUser();
+    FJ.nav("home");
+    const $ = id => document.getElementById(id);
+    const esc = FJ.esc;
+    const posterUrl = `https://fitjanta.vercel.app/gym.html?code=${encodeURIComponent(code)}`;
+    let data = null;
+
+    function locate() {
+        return new Promise(res => {
+            if (!navigator.geolocation) return res(null);
+            navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+                () => res(null), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        });
+    }
+
+    async function load() {
+        if (!code) { $("body").innerHTML = `<div class="fj-card">No gym code. <a href="gyms.html">Find a gym</a>.</div>`; return; }
+        try {
+            data = await FJ.api(`/api/gyms/${encodeURIComponent(code)}?userId=${me.id}`);
+            render();
+        } catch (e) {
+            $("gName").textContent = "Gym not found";
+            $("body").innerHTML = `<div class="fj-card text-center"><div class="fw-bold">${esc(e.message)}</div><a href="gyms.html" class="btn btn-ghost mt-3">All gyms</a></div>`;
+        }
+    }
+
+    function render() {
+        const g = data.gym;
+        document.title = g.name + " · FitJanta";
+        $("gName").textContent = g.name;
+        $("gArea").textContent = [g.area, g.city].filter(Boolean).join(", ") || "Gym";
+        const done = data.checkedInToday;
+        $("body").innerHTML = `
+            <article class="fj-card fj-card-grad text-center reveal d1">
+                ${g.approved ? "" : `<div class="badge tint-violet mb-2">Awaiting approval: visits are saved, XP starts once approved</div>`}
+                <div class="checkin-orb ${done ? "done" : ""}"><i class="bi ${done ? "bi-check2" : "bi-geo-alt"}"></i></div>
+                <div class="fw-800 fs-5 mt-2">${data.checkedInHereToday ? "You're checked in" : done ? "Checked in at another gym today" : "Check in at " + esc(g.name)}</div>
+                <div class="small text-muted mb-3">${done ? "One verified visit per day. See you tomorrow." : `GPS confirms you're inside · +${g.approved ? data.visitXp : 0} XP`}</div>
+                ${done ? "" : `<button class="btn btn-grad w-100" id="checkinBtn"><i class="bi bi-crosshair me-1"></i>Check in</button>`}
+                <div class="small mt-2" id="checkNote"></div>
+            </article>
+            <div class="prep-stats mt-3">
+                <div class="fj-card"><b>${data.todayCount}</b><span>here today</span></div>
+                <div class="fj-card"><b>${g.monthVisits}</b><span>visits this month</span></div>
+                <div class="fj-card"><b>${data.myMonthVisits}</b><span>your visits</span></div>
+            </div>
+            <div class="section-title"><h2>Most consistent this month</h2></div>
+            ${data.top.length ? data.top.map((m, i) => `<a class="list-tile text-decoration-none" href="${FJ.profileHref(m.userId)}">
+                <span class="rank-n">${i + 1}</span>${FJ.avatar(m.name, 36, false, m.avatarUrl)}
+                <span class="lt-body"><span class="lt-title d-block">${esc(m.name)}</span><span class="lt-sub">Level ${m.level}</span></span>
+                <span class="fw-800">${m.visits}</span></a>`).join("")
+                : `<div class="small text-muted">No visits yet this month. Be the first.</div>`}
+            <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-ghost flex-fill" id="posterBtn"><i class="bi bi-qr-code me-1"></i>QR poster</button>
+                <button class="btn btn-ghost flex-fill" id="shareBtn"><i class="bi bi-share me-1"></i>Invite gym mates</button>
+            </div>
+            ${data.canApprove ? `<button class="btn btn-grad w-100 mt-2" id="approveBtn"><i class="bi bi-patch-check me-1"></i>Approve this gym</button>` : ""}`;
+
+        const cb = $("checkinBtn");
+        if (cb) cb.addEventListener("click", checkin);
+        $("posterBtn").addEventListener("click", showPoster);
+        $("shareBtn").addEventListener("click", async () => {
+            const text = `Check in at ${g.name} on FitJanta: ${posterUrl}`;
+            try { if (navigator.share) await navigator.share({ title: g.name, text, url: posterUrl }); else { await navigator.clipboard.writeText(text); FJ.toast("Link copied.", "success"); } }
+            catch (e) { /* cancelled */ }
+        });
+        const ab = $("approveBtn");
+        if (ab) ab.addEventListener("click", async () => {
+            try { await FJ.api(`/api/gyms/${code}/approve`, { method: "POST", body: { userId: me.id } }); FJ.toast("Gym approved.", "success"); load(); }
+            catch (e) { FJ.toast(e.message, "error"); }
+        });
+    }
+
+    async function checkin() {
+        const b = $("checkinBtn"), note = $("checkNote");
+        b.disabled = true; b.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Finding you…`;
+        const p = await locate();
+        if (!p) {
+            note.innerHTML = `<span class="text-danger">Allow location for FitJanta, then try again.</span>`;
+            b.disabled = false; b.innerHTML = `<i class="bi bi-crosshair me-1"></i>Check in`;
+            return;
+        }
+        try {
+            const r = await FJ.api(`/api/gyms/${code}/checkin`, { method: "POST", body: { userId: me.id, latitude: p.lat, longitude: p.lng, accuracy: p.acc } });
+            if (r.xpEarned) FJ.celebrate(`+${r.xpEarned} XP`, r.message); else FJ.toast(r.message, "success");
+            FJ.refreshUser && FJ.refreshUser();
+            load();
+        } catch (e) {
+            note.innerHTML = `<span class="text-danger">${esc(e.message)}</span>`;
+            b.disabled = false; b.innerHTML = `<i class="bi bi-crosshair me-1"></i>Try again`;
+        }
+    }
+
+    function showPoster() {
+        $("pName").textContent = data.gym.name;
+        $("pCode").textContent = data.gym.code;
+        if (typeof qrcode === "function") {
+            const qr = qrcode(0, "M");
+            qr.addData(posterUrl);
+            qr.make();
+            $("pQr").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+        } else {
+            $("pQr").textContent = posterUrl;
+        }
+        $("poster").hidden = false;
+        $("poster").scrollIntoView({ behavior: "smooth" });
+        setTimeout(() => window.print(), 400);
+    }
+
+    load();
+</script>
+</body>
+</html>

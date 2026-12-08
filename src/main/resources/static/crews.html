@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Crews · FitJanta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/fitjanta.css" rel="stylesheet">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FitJanta">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#08080A">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<main class="app-shell">
+    <header class="app-topbar">
+        <a href="map.html" class="icon-btn" aria-label="Back to map"><i class="bi bi-arrow-left"></i></a>
+        <div class="flex-grow-1">
+            <div class="small-caps">City battles</div>
+            <h1 class="title mb-0">Crews</h1>
+        </div>
+        <a href="map.html" class="icon-btn" aria-label="Map"><i class="bi bi-map"></i></a>
+    </header>
+
+    <section id="mine"><div class="skeleton" style="height:200px"></div></section>
+
+    <div class="post-type-tabs mt-4" role="tablist" id="tabs">
+        <button class="active" data-tab="city" role="tab" id="cityTab">Your city</button>
+        <button data-tab="all" role="tab">All crews</button>
+    </div>
+    <section id="city" class="mt-3"></section>
+    <section id="all" class="mt-3" hidden></section>
+
+    <article class="fj-card mt-4">
+        <div class="fw-800 mb-1">How crews score</div>
+        <div class="small text-muted">Only verified data counts: <b class="text-white">10 points</b> per zone your crew holds on the map,
+            <b class="text-white">1 point</b> per GPS-verified km in the last 7 days and <b class="text-white">2 points</b> per gym check-in this week.</div>
+    </article>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/fitjanta.js"></script>
+<script>
+    if (!localStorage.getItem("fitjantaUser") && location.search.includes("join=")) {
+        try { sessionStorage.setItem("fjAfterLogin", location.pathname + location.search); } catch (e) { /* storage blocked */ }
+    }
+    const me = FJ.requireUser();
+    FJ.nav("map");
+    const $ = id => document.getElementById(id);
+    const esc = FJ.esc;
+    let data = null, pickColor = null;
+    const joinCode = (new URLSearchParams(location.search).get("join") || "").toUpperCase();
+
+    async function load() {
+        try { data = await FJ.api(`/api/crews?userId=${me.id}`); render(); }
+        catch (e) { $("mine").innerHTML = `<div class="fj-card">${esc(e.message)}</div>`; }
+    }
+
+    const tagChip = (c, big) => `<span class="crew-tag ${big ? "big" : ""}" style="--crew:${esc(c.color || "#D9C7A8")}">${esc(c.tag)}</span>`;
+
+    function render() {
+        data.crew ? renderCrew() : renderNoCrew();
+        $("cityTab").textContent = data.city ? data.city : "Your city";
+        $("city").innerHTML = board(data.cityStandings, data.city ? `No crews in ${esc(data.city)} yet. Start one and own the city.` : "Set your city on your profile to see local battles.");
+        $("all").innerHTML = board(data.standings, "No crews yet. Be the first.");
+    }
+
+    function board(list, empty) {
+        if (!list.length) return `<div class="small text-muted">${empty}</div>`;
+        const mineId = data.crew && data.crew.id;
+        return list.map((s, i) => `<div class="list-tile ${s.id === mineId ? "is-mine" : ""}">
+            <span class="rank-n">${i + 1}</span>${tagChip(s)}
+            <span class="lt-body"><span class="lt-title d-block">${esc(s.name)}</span>
+                <span class="lt-sub">${s.members} members · ${s.zones} zones · ${s.weekKm} km · ${s.weekGymVisits} gym visits</span></span>
+            <span class="text-end"><span class="fw-800 d-block">${s.score}</span><span class="small text-muted">pts</span></span></div>`).join("");
+    }
+
+    function renderNoCrew() {
+        pickColor = pickColor || data.colors[0];
+        $("mine").innerHTML = `
+            <article class="fj-card fj-card-grad">
+                <div class="small-caps">Hold the map together</div>
+                <h2 class="fw-800 mt-1 mb-2" style="font-size:1.5rem">Start or join a crew</h2>
+                <p class="small text-muted mb-0">Crews claim zones, run, and train together. Every zone a member holds counts for the whole crew,
+                    and crews battle for the top spot in their city each week.</p>
+            </article>
+            <form class="fj-card mt-3" id="joinForm">
+                <div class="fw-800 mb-2">Join with an invite code</div>
+                <div class="code-row"><input class="form-control" id="jCode" maxlength="8" placeholder="e.g. 7KQ2MX" value="${esc(joinCode)}" aria-label="Invite code">
+                <button class="btn btn-grad px-4">Join</button></div>
+            </form>
+            <form class="fj-card mt-3" id="createForm">
+                <div class="fw-800 mb-3">Create a crew</div>
+                <div class="row g-2">
+                    <div class="col-8"><label class="form-label small text-muted" for="cName">Crew name</label><input class="form-control" id="cName" maxlength="40" required placeholder="e.g. Kothrud Iron"></div>
+                    <div class="col-4"><label class="form-label small text-muted" for="cTag">Tag</label><input class="form-control text-uppercase" id="cTag" maxlength="4" required placeholder="KIR"></div>
+                </div>
+                <div class="small text-muted mt-3 mb-1">Colour on the map</div>
+                <div class="swatches">${data.colors.map(c => `<button type="button" class="swatch ${c === pickColor ? "active" : ""}" data-color="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join("")}</div>
+                <button class="btn btn-grad w-100 mt-3">Create crew</button>
+            </form>`;
+        $("joinForm").addEventListener("submit", async e => {
+            e.preventDefault();
+            try { data = await FJ.api("/api/crews/join", { method: "POST", body: { userId: me.id, code: $("jCode").value } }); FJ.toast("You're in the crew.", "success"); history.replaceState(null, "", "crews.html"); render(); }
+            catch (err) { FJ.toast(err.message, "error"); }
+        });
+        $("createForm").addEventListener("submit", async e => {
+            e.preventDefault();
+            try { data = await FJ.api("/api/crews", { method: "POST", body: { userId: me.id, name: $("cName").value, tag: $("cTag").value, color: pickColor } }); FJ.celebrate("Crew created", "Share your invite code with your gym mates."); render(); }
+            catch (err) { FJ.toast(err.message, "error"); }
+        });
+    }
+
+    function renderCrew() {
+        const c = data.crew, s = c.standing || { score: 0, zones: 0, weekKm: 0, weekGymVisits: 0, cityRank: 0, rank: 0 };
+        const invite = `https://fitjanta.vercel.app/crews.html?join=${c.inviteCode}`;
+        $("mine").innerHTML = `
+            <article class="fj-card fj-card-grad crew-hero" style="--crew:${esc(c.color)}">
+                <div class="d-flex align-items-center gap-3">${tagChip(c, true)}
+                    <div class="flex-grow-1 min-w-0"><div class="fw-800 fs-5 text-truncate">${esc(c.name)}</div>
+                        <div class="small text-muted">${esc(c.city || "No city")} · ${c.members.length} members${s.cityRank ? " · #" + s.cityRank + " in city" : ""}</div></div>
+                    <div class="text-end"><div class="prep-count m-0" style="font-size:2.2rem">${s.score}</div><div class="small text-muted">points</div></div>
+                </div>
+                ${c.recap && c.recap.headline ? `<div class="insight-next mt-3"><b>${esc(c.recap.headline)}</b>${c.recap.chase ? `<div class="mt-1">${esc(c.recap.chase)}</div>` : ""}</div>` : ""}
+                ${c.recap && c.recap.week ? `<div class="small text-muted mt-2"><i class="bi bi-calendar-week me-1"></i>${esc(c.recap.week)}</div>` : ""}
+            </article>
+            <div class="prep-stats mt-3">
+                <div class="fj-card"><b>${s.zones}</b><span>zones held</span></div>
+                <div class="fj-card"><b>${s.weekKm}</b><span>km this week</span></div>
+                <div class="fj-card"><b>${s.weekGymVisits}</b><span>gym visits</span></div>
+            </div>
+            <article class="fj-card mt-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div><div class="small text-muted">Invite code</div><div class="invite-code">${esc(c.inviteCode)}</div></div>
+                    <div class="d-flex gap-2">
+                        <button class="icon-btn" id="shareInvite" aria-label="Share invite"><i class="bi bi-share"></i></button>
+                        ${c.owner ? `<button class="icon-btn" id="newInvite" aria-label="New invite code"><i class="bi bi-arrow-repeat"></i></button>` : ""}
+                    </div>
+                </div>
+                <div class="small text-muted mt-1">Only people with this code can join.</div>
+            </article>
+            <div class="section-title"><h2>Members</h2><span class="small text-muted">This week</span></div>
+            ${c.members.map(m => `<div class="list-tile">
+                ${FJ.avatar(m.name, 38, false, m.avatarUrl)}
+                <a class="lt-body text-decoration-none text-reset" href="${FJ.profileHref(m.userId)}"><span class="lt-title d-block">${esc(m.name)}${m.role === "OWNER" ? ` <span class="badge tint-amber ms-1">Owner</span>` : ""}${m.me ? ` <span class="small text-muted">(you)</span>` : ""}</span>
+                    <span class="lt-sub">${m.zones} zones · ${m.weekKm} km · ${m.weekGymVisits} gym</span></a>
+                ${c.owner && !m.me ? `<button class="more-btn" data-remove="${m.userId}" aria-label="Remove ${esc(m.name)}"><i class="bi bi-person-dash"></i></button>` : ""}
+            </div>`).join("")}
+            <div class="d-flex gap-2 mt-3">
+                <a href="map.html" class="btn btn-grad flex-fill"><i class="bi bi-flag me-1"></i>Claim zones</a>
+                <button class="btn btn-danger-soft" id="leaveBtn">Leave crew</button>
+            </div>`;
+        $("shareInvite").addEventListener("click", async () => {
+            const text = `Join ${c.name} [${c.tag}] on FitJanta. Code ${c.inviteCode}: ${invite}`;
+            try { if (navigator.share) await navigator.share({ title: c.name, text, url: invite }); else { await navigator.clipboard.writeText(text); FJ.toast("Invite copied.", "success"); } }
+            catch (e) { /* cancelled */ }
+        });
+        const ni = $("newInvite");
+        if (ni) ni.addEventListener("click", async () => {
+            if (!(await FJ.confirm("Make a new invite code?", "The old code stops working.", "New code"))) return;
+            data = await FJ.api("/api/crews/invite", { method: "POST", body: { userId: me.id } }); render();
+        });
+        $("leaveBtn").addEventListener("click", async () => {
+            if (!(await FJ.confirm("Leave this crew?", c.members.length === 1 ? "You're the last member, so the crew will be closed." : "Your zones stop counting for the crew."))) return;
+            data = await FJ.api("/api/crews/leave", { method: "POST", body: { userId: me.id } }); render();
+        });
+    }
+
+    document.addEventListener("click", async e => {
+        const sw = e.target.closest("[data-color]");
+        if (sw) { pickColor = sw.dataset.color; document.querySelectorAll(".swatch").forEach(x => x.classList.toggle("active", x === sw)); return; }
+        const rm = e.target.closest("[data-remove]");
+        if (rm) {
+            if (!(await FJ.confirm("Remove this member from the crew?"))) return;
+            try { data = await FJ.api("/api/crews/remove", { method: "POST", body: { userId: me.id, memberUserId: Number(rm.dataset.remove) } }); render(); }
+            catch (err) { FJ.toast(err.message, "error"); }
+            return;
+        }
+        const t = e.target.closest("#tabs [data-tab]");
+        if (t) {
+            document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("active", x === t));
+            $("city").hidden = t.dataset.tab !== "city"; $("all").hidden = t.dataset.tab !== "all";
+        }
+    });
+
+    load();
+</script>
+</body>
+</html>

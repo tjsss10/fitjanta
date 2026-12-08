@@ -30,6 +30,7 @@
             <h1 class="title mb-0">Live map</h1>
             <div class="small text-muted" id="subTitle">Athletes &amp; territories near you</div>
         </div>
+        <a href="crews.html" class="icon-btn" aria-label="Crews"><i class="bi bi-people-fill"></i></a>
         <button class="icon-btn" id="refreshBtn" aria-label="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
     </header>
 
@@ -162,7 +163,7 @@
     }
 
     function zonePopup(t) {
-        return `<div class="small-caps" style="color:${FJ.colorFor(t.ownerId)}">${t.mine ? "Your territory" : "Territory"}</div>
+        return `<div class="small-caps" style="color:${t.crewColor || FJ.colorFor(t.ownerId)}">${t.mine ? "Your territory" : t.myCrew ? "Your crew's territory" : "Territory"}${t.crewTag ? ` · <b>[${FJ.esc(t.crewTag)}]</b> ${FJ.esc(t.crewName)}` : ""}</div>
                 <div class="fw-800 fs-6">${FJ.esc(t.name)}</div>
                 <div class="small text-muted mb-2">${t.radius} km radius · +${t.xp} XP${t.distanceKm != null ? " · " + FJ.fmtDistance(t.distanceKm) + " away" : ""}</div>
                 <div class="d-flex align-items-center gap-2 mb-2">${FJ.avatar(t.ownerName, 28, false, t.ownerAvatar)}
@@ -177,10 +178,10 @@
         if (!data) return;
 
         data.territories.forEach(t => {
-            const color = t.mine ? "#D4AF37" : FJ.colorFor(t.ownerId);
+            const color = t.crewColor || (t.mine ? "#D9C7A8" : FJ.colorFor(t.ownerId));
             const circle = L.circle([t.latitude, t.longitude], {
                 radius: t.radius * 1000, color, weight: t.mine ? 3 : 2,
-                fillColor: color, fillOpacity: t.mine ? .22 : .12, dashArray: t.mine ? null : "6 6"
+                fillColor: color, fillOpacity: t.mine ? .22 : t.myCrew ? .18 : .12, dashArray: t.mine || t.myCrew ? null : "6 6"
             }).bindPopup(zonePopup(t));
             const flag = L.marker([t.latitude, t.longitude], {
                 icon: L.divIcon({ className: "", iconSize: [28, 28], iconAnchor: [14, 28],

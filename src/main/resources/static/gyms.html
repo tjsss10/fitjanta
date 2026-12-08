@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Gyms · FitJanta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/fitjanta.css" rel="stylesheet">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FitJanta">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#08080A">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<main class="app-shell">
+
+    <header class="app-topbar">
+        <a href="home.html" class="icon-btn" aria-label="Back"><i class="bi bi-arrow-left"></i></a>
+        <div class="flex-grow-1">
+            <div class="small-caps">Verified visits</div>
+            <h1 class="title mb-0">Gyms</h1>
+        </div>
+        <button class="icon-btn" id="addBtn" aria-label="Add a gym"><i class="bi bi-plus-lg"></i></button>
+    </header>
+
+    <article class="fj-card fj-card-grad reveal d1" id="summary"><div class="skeleton" style="height:110px"></div></article>
+
+    <form class="code-row mt-3 reveal d1" id="codeForm">
+        <input class="form-control" id="codeInput" maxlength="8" placeholder="Gym code from the poster" autocapitalize="characters" aria-label="Gym code">
+        <button class="btn btn-grad px-4">Open</button>
+    </form>
+    <div class="small text-muted mt-2"><i class="bi bi-qr-code-scan me-1"></i>At the gym, scan its FitJanta QR poster with your phone camera. GPS confirms you're inside.</div>
+
+    <div class="post-type-tabs mt-3" role="tablist" id="tabs">
+        <button class="active" data-tab="near" role="tab">Near you</button>
+        <button data-tab="board" role="tab">Gym leaderboard</button>
+    </div>
+    <section id="near" class="mt-3"></section>
+    <section id="board" class="mt-3" hidden></section>
+</main>
+
+<!-- Add gym -->
+<div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="addForm">
+        <div class="modal-header border-0"><h5 class="modal-title fw-800">Add your gym</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body pt-0">
+            <p class="small text-muted">Stand inside the gym: its location is taken from your GPS. New gyms earn XP once a FitJanta admin approves them.</p>
+            <label class="form-label small text-muted" for="gName">Gym name</label>
+            <input class="form-control mb-3" id="gName" maxlength="80" required placeholder="e.g. Iron Temple Fitness">
+            <label class="form-label small text-muted" for="gArea">Area</label>
+            <input class="form-control mb-3" id="gArea" maxlength="80" placeholder="e.g. Kothrud">
+            <label class="form-label small text-muted" for="gCity">City</label>
+            <input class="form-control" id="gCity" maxlength="60">
+            <div class="small mt-2" id="gpsNote"></div>
+        </div>
+        <div class="modal-footer border-0"><button class="btn btn-grad w-100" id="addSave">Add gym here</button></div>
+    </form></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/fitjanta.js"></script>
+<script>
+    const me = FJ.requireUser();
+    FJ.nav("home");
+    const $ = id => document.getElementById(id);
+    const esc = FJ.esc;
+    const addModal = new bootstrap.Modal($("addModal"));
+    let pos = null, data = null;
+
+    function locate(highAccuracy = false) {
+        return new Promise(res => {
+            if (!navigator.geolocation) return res(null);
+            navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+                () => res(null), { enableHighAccuracy: highAccuracy, timeout: 12000, maximumAge: highAccuracy ? 0 : 300000 });
+        });
+    }
+
+    async function load() {
+        pos = pos || await locate(false);
+        const q = pos ? `&lat=${pos.lat}&lng=${pos.lng}` : "";
+        try {
+            data = await FJ.api(`/api/gyms?userId=${me.id}${q}`);
+            renderSummary(); renderNear();
+        } catch (e) { $("summary").innerHTML = `<div class="small">${esc(e.message)}</div>`; }
+        loadBoard();
+    }
+
+    function renderSummary() {
+        const h = data.homeGym;
+        $("summary").innerHTML = `
+            <div class="d-flex justify-content-between align-items-start">
+                <div><div class="small-caps">${h ? "Your gym" : "No home gym yet"}</div>
+                    <div class="fw-800 fs-5">${h ? esc(h.name) : "Check in to start"}</div>
+                    <div class="small text-muted">${h ? esc([h.area, h.city].filter(Boolean).join(", ")) : `Each verified visit earns +${data.visitXp} XP, once a day`}</div></div>
+                ${data.checkedInToday ? `<span class="badge tint-lime"><i class="bi bi-check2 me-1"></i>Checked in today</span>` : ""}
+            </div>
+            <div class="prep-stats mt-3">
+                <div><b>${data.myMonthVisits}</b><span>visits this month</span></div>
+                <div><b>${data.weekStreak}</b><span>week streak (3+ visits)</span></div>
+                <div><b>${data.myTotalVisits}</b><span>all-time visits</span></div>
+            </div>
+            ${h ? `<a href="gym.html?code=${h.code}" class="btn btn-grad w-100 mt-3">${data.checkedInToday ? "Open your gym" : "Check in at " + esc(h.name)}</a>` : ""}`;
+    }
+
+    function gymRow(g) {
+        return `<a class="list-tile text-decoration-none" href="gym.html?code=${g.code}">
+            <span class="lt-icon tint-amber"><i class="bi bi-building"></i></span>
+            <span class="lt-body"><span class="lt-title d-block">${esc(g.name)} ${g.approved ? "" : `<span class="badge tint-violet ms-1">Awaiting approval</span>`}</span>
+                <span class="lt-sub">${esc([g.area, g.city].filter(Boolean).join(", "))}${g.distanceKm != null ? " · " + FJ.fmtDistance(g.distanceKm) : ""} · ${g.monthVisits} visits this month</span></span>
+            <i class="bi bi-chevron-right text-muted"></i></a>`;
+    }
+    function renderNear() {
+        $("near").innerHTML = data.gyms.length ? data.gyms.map(gymRow).join("")
+            : `<div class="fj-card text-center"><i class="bi bi-building fs-2 text-muted"></i><div class="fw-bold mt-2">No gyms near you yet</div>
+                <div class="small text-muted mb-3">Add yours and invite your gym mates. Gym owners can print the QR poster for the entrance.</div>
+                <button class="btn btn-grad px-4" onclick="openAdd()">Add your gym</button></div>`;
+    }
+
+    async function loadBoard() {
+        try {
+            const list = await FJ.api(`/api/gyms/leaderboard${me.city ? "?city=" + encodeURIComponent(me.city) : ""}`);
+            const all = list.length ? list : await FJ.api(`/api/gyms/leaderboard`);
+            $("board").innerHTML = `<div class="small text-muted mb-2">${list.length && me.city ? "Most active gyms in " + esc(me.city) : "Most active gyms"} this month, by verified visits</div>`
+                + (all.length ? all.map((g, i) => `<a class="list-tile text-decoration-none" href="gym.html?code=${g.code}">
+                    <span class="rank-n">${i + 1}</span>
+                    <span class="lt-body"><span class="lt-title d-block">${esc(g.name)}</span><span class="lt-sub">${esc([g.area, g.city].filter(Boolean).join(", "))} · ${g.members} members</span></span>
+                    <span class="fw-800">${g.monthVisits}</span></a>`).join("")
+                : `<div class="small text-muted">No approved gyms yet.</div>`);
+        } catch (e) { $("board").innerHTML = `<div class="small text-muted">${esc(e.message)}</div>`; }
+    }
+
+    document.querySelector("#tabs").addEventListener("click", e => {
+        const b = e.target.closest("[data-tab]");
+        if (!b) return;
+        document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("active", x === b));
+        $("near").hidden = b.dataset.tab !== "near";
+        $("board").hidden = b.dataset.tab !== "board";
+    });
+    $("codeForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const c = $("codeInput").value.trim().toUpperCase();
+        if (c) location.href = "gym.html?code=" + encodeURIComponent(c);
+    });
+
+    let addPos = null;
+    async function openAdd() {
+        $("gCity").value = me.city || "";
+        $("gpsNote").innerHTML = `<i class="bi bi-crosshair me-1"></i>Getting your location…`;
+        addModal.show();
+        addPos = await locate(true);
+        $("gpsNote").innerHTML = addPos
+            ? `<span class="text-lime"><i class="bi bi-geo-alt-fill me-1"></i>Location found (±${Math.round(addPos.acc)} m)</span>`
+            : `<span class="text-danger"><i class="bi bi-exclamation-circle me-1"></i>Turn on location to add a gym.</span>`;
+    }
+    window.openAdd = openAdd;
+    $("addBtn").addEventListener("click", openAdd);
+    $("addForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        if (!addPos) { FJ.toast("Turn on location and stand inside the gym.", "error"); return; }
+        const b = $("addSave"); b.disabled = true;
+        try {
+            const r = await FJ.api("/api/gyms", { method: "POST", body: { userId: me.id, name: $("gName").value, area: $("gArea").value,
+                city: $("gCity").value, latitude: addPos.lat, longitude: addPos.lng } });
+            addModal.hide();
+            FJ.toast(r.message, "success");
+            location.href = "gym.html?code=" + r.gym.code;
+        } catch (err) { FJ.toast(err.message, "error"); }
+        finally { b.disabled = false; }
+    });
+
+    load();
+</script>
+</body>
+</html>
