@@ -25,9 +25,14 @@ public class MapController {
     private final TerritoryRepository territoryRepository;
     private final GeoService geo;
     private final ProfileService profiles;
+    private final com.fitjanta.repository.CrewRepository crews;
+    private final com.fitjanta.repository.CrewMemberRepository crewMembers;
 
     public MapController(UserRepository userRepository, TerritoryRepository territoryRepository,
-                         GeoService geo, ProfileService profiles) {
+                         GeoService geo, ProfileService profiles,
+                         com.fitjanta.repository.CrewRepository crews, com.fitjanta.repository.CrewMemberRepository crewMembers) {
+        this.crews = crews;
+        this.crewMembers = crewMembers;
         this.userRepository = userRepository;
         this.territoryRepository = territoryRepository;
         this.geo = geo;
@@ -41,7 +46,8 @@ public class MapController {
 
     public record MapTerritory(Long id, String name, double latitude, double longitude, double radius, int xp,
                                String status, Long ownerId, String ownerName, String ownerAvatar,
-                               LocalDateTime claimedAt, Double distanceKm, boolean mine) {
+                               LocalDateTime claimedAt, Double distanceKm, boolean mine,
+                               Long crewId, String crewTag, String crewName, String crewColor, boolean myCrew) {
     }
 
     @GetMapping("/{userId}")
@@ -68,6 +74,11 @@ public class MapController {
                 .thenComparing(a -> a.distanceKm() == null ? Double.MAX_VALUE : a.distanceKm()));
 
         Map<Long, User> byId = users.stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        Map<Long, com.fitjanta.model.Crew> crewById = crews.findAll().stream()
+                .collect(Collectors.toMap(com.fitjanta.model.Crew::getId, Function.identity()));
+        Map<Long, com.fitjanta.model.Crew> crewOf = new HashMap<>();
+        crewMembers.findAll().forEach(m -> { var c = crewById.get(m.getCrewId()); if (c != null) crewOf.put(m.getUserId(), c); });
+        com.fitjanta.model.Crew myCrew = crewOf.get(userId);
         List<MapTerritory> territories = new ArrayList<>();
         for (Territory t : territoryRepository.findAll()) {
             User owner = byId.get(t.getUserId());
@@ -77,7 +88,12 @@ public class MapController {
             territories.add(new MapTerritory(t.getId(), t.getName(), t.getLatitude(), t.getLongitude(), t.getRadius(),
                     t.getXp(), t.getStatus(), t.getUserId(),
                     owner == null ? "Unclaimed" : owner.getName(), owner == null ? null : owner.getAvatarUrl(),
-                    t.getClaimedAt(), dist, Objects.equals(t.getUserId(), userId)));
+                    t.getClaimedAt(), dist, Objects.equals(t.getUserId(), userId),
+                    crewOf.containsKey(t.getUserId()) ? crewOf.get(t.getUserId()).getId() : null,
+                    crewOf.containsKey(t.getUserId()) ? crewOf.get(t.getUserId()).getTag() : null,
+                    crewOf.containsKey(t.getUserId()) ? crewOf.get(t.getUserId()).getName() : null,
+                    crewOf.containsKey(t.getUserId()) ? crewOf.get(t.getUserId()).getColor() : null,
+                    myCrew != null && crewOf.get(t.getUserId()) == myCrew));
         }
         territories.sort(Comparator.comparing(t -> t.distanceKm() == null ? Double.MAX_VALUE : t.distanceKm()));
 
