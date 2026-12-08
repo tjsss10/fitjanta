@@ -12,4 +12,6 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     List<Post> findByUserIdOrderByIdDesc(Long userId);
 
     long countByUserId(Long userId);
+
+    List<Post> findByIdLessThanOrderByIdDesc(Long id, org.springframework.data.domain.Pageable page);
 }

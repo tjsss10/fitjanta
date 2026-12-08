@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Rooms · FitJanta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/fitjanta.css" rel="stylesheet">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FitJanta">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#08080A">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<main class="app-shell">
+
+    <header class="app-topbar">
+        <a href="feed.html" class="icon-btn" aria-label="Back"><i class="bi bi-arrow-left"></i></a>
+        <div class="flex-grow-1">
+            <div class="small-caps">Talk to your tribe</div>
+            <h1 class="title mb-0">Rooms</h1>
+        </div>
+    </header>
+
+    <p class="small text-muted reveal d1">Goal-based group chats. Ask to join a room and a moderator lets you in, so every room stays on topic and spam-free.</p>
+
+    <section id="rooms">
+        <div class="skeleton mb-3" style="height:120px"></div>
+        <div class="skeleton mb-3" style="height:120px"></div>
+    </section>
+
+    <p class="small text-faint mt-4 mb-0"><i class="bi bi-shield-check me-1"></i>Be respectful. Moderators can remove messages and members. Health advice in rooms is from members, not doctors.</p>
+</main>
+
+<!-- Join request -->
+<div class="modal fade" id="joinModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="joinForm" style="background:var(--fj-bg-2);border:1px solid var(--fj-border-strong);border-radius:22px">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-800" id="joinTitle">Join</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label small fw-semibold" for="joinNote" id="joinQuestion"></label>
+                <textarea class="form-control" id="joinNote" rows="3" maxlength="300" required></textarea>
+                <div class="small text-muted mt-2">A moderator reads this and lets you in.</div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-grad px-4" id="joinSend">Ask to join</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Requests (moderators) -->
+<div class="offcanvas offcanvas-bottom sheet" tabindex="-1" id="reqSheet" style="height:75vh">
+    <div class="sheet-handle"></div>
+    <div class="offcanvas-header py-2">
+        <h5 class="offcanvas-title fw-800 w-100 text-center" id="reqTitle">Join requests</h5>
+    </div>
+    <div class="offcanvas-body pt-0" id="reqList"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/fitjanta.js"></script>
+<script>
+    const me = FJ.requireUser();
+    FJ.nav("feed");
+    const $ = id => document.getElementById(id);
+    let rooms = [];
+    const joinModal = new bootstrap.Modal($("joinModal"));
+    const reqSheet = new bootstrap.Offcanvas($("reqSheet"));
+    let joining = null, reviewing = null;
+
+    const STATUS = {
+        APPROVED: `<span class="room-status APPROVED"><i class="bi bi-check-circle-fill"></i>Member</span>`,
+        PENDING: `<span class="room-status PENDING"><i class="bi bi-hourglass-split"></i>Waiting for approval</span>`,
+        REJECTED: `<span class="room-status REJECTED"><i class="bi bi-x-circle"></i>Not approved</span>`,
+        NONE: ""
+    };
+
+    function card(r) {
+        const inside = r.myStatus === "APPROVED";
+        const action = inside
+            ? `<a href="room.html?code=${r.code}" class="btn btn-grad btn-sm px-3">Open chat</a>`
+            : r.myStatus === "PENDING" ? `<button class="btn btn-ghost btn-sm" disabled>Requested</button>`
+            : `<button class="btn btn-grad btn-sm px-3" data-join="${r.code}">${r.myStatus === "REJECTED" ? "Ask again" : "Ask to join"}</button>`;
+        return `<div class="room-card reveal d2">
+            <span class="room-ico r-${r.code}"><i class="bi ${r.icon}"></i></span>
+            <div class="flex-grow-1 min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="fw-800">${FJ.esc(r.name)}</span>${STATUS[r.myStatus] || ""}
+                    ${r.unread ? `<span class="unread-dot ms-auto">${r.unread > 99 ? "99+" : r.unread}</span>` : ""}
+                </div>
+                <div class="small text-muted mt-1">${FJ.esc(r.description)}</div>
+                ${inside && r.lastMessage ? `<div class="small mt-2 text-truncate"><i class="bi bi-chat-left-text me-1 text-gold"></i>${FJ.esc(r.lastMessage)} <span class="text-faint">· ${FJ.timeAgo(r.lastMessageAt)}</span></div>` : ""}
+                <div class="d-flex align-items-center gap-2 mt-3">
+                    ${action}
+                    ${r.canModerate ? `<button class="btn btn-ghost btn-sm" data-requests="${r.code}"><i class="bi bi-person-plus me-1"></i>Requests${r.pendingCount ? ` <span class="unread-dot ms-1">${r.pendingCount}</span>` : ""}</button>` : ""}
+                    <span class="small text-muted ms-auto"><i class="bi bi-people me-1"></i>${FJ.fmt(r.memberCount)}</span>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    async function load() {
+        try {
+            rooms = await FJ.api(`/api/rooms?userId=${me.id}`);
+            $("rooms").innerHTML = rooms.map(card).join("");
+        } catch (e) {
+            $("rooms").innerHTML = `<div class="alert alert-danger">${FJ.esc(e.message)}</div>`;
+        }
+    }
+
+    $("rooms").addEventListener("click", e => {
+        const j = e.target.closest("[data-join]");
+        if (j) {
+            joining = rooms.find(r => r.code === j.dataset.join);
+            $("joinTitle").textContent = "Join the " + joining.name;
+            $("joinQuestion").textContent = joining.joinQuestion;
+            $("joinNote").value = "";
+            joinModal.show();
+            return;
+        }
+        const q = e.target.closest("[data-requests]");
+        if (q) openRequests(q.dataset.requests);
+    });
+    $("joinModal").addEventListener("shown.bs.modal", () => $("joinNote").focus());
+
+    $("joinForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const btn = $("joinSend");
+        FJ.setLoading(btn, true, "Sending");
+        try {
+            const r = await FJ.api(`/api/rooms/${joining.code}/join`, { method: "POST", body: { userId: me.id, note: $("joinNote").value } });
+            joinModal.hide();
+            FJ.toast(r.message, "success");
+            if (r.status === "APPROVED") location.href = "room.html?code=" + joining.code;
+            else load();
+        } catch (err) {
+            FJ.toast(err.message, "error");
+        } finally {
+            FJ.setLoading(btn, false);
+        }
+    });
+
+    // ---- Moderators: approve or decline ----
+    async function openRequests(code) {
+        reviewing = rooms.find(r => r.code === code);
+        $("reqTitle").textContent = reviewing.name + ": join requests";
+        $("reqList").innerHTML = `<div class="text-center py-4"><span class="plate-spinner"></span></div>`;
+        reqSheet.show();
+        try {
+            const list = await FJ.api(`/api/rooms/${code}/requests?userId=${me.id}`);
+            $("reqList").innerHTML = list.length ? list.map(q => `
+                <div class="member-row align-items-start" id="req-${q.memberId}">
+                    <a href="${FJ.profileHref(q.userId)}">${FJ.avatarOf({ name: q.name, avatarUrl: q.avatarUrl }, 44)}</a>
+                    <div class="flex-grow-1 min-w-0">
+                        <a href="${FJ.profileHref(q.userId)}" class="fw-bold text-decoration-none text-reset">${FJ.esc(q.name)}</a>
+                        <div class="small text-muted">Lv ${q.level} · ${FJ.esc(FJ.goalLabel(q.goal))} · ${FJ.timeAgo(q.requestedAt)}</div>
+                        <div class="small mt-1">"${FJ.esc(q.note)}"</div>
+                        <div class="d-flex gap-2 mt-2">
+                            <button class="btn btn-grad btn-sm px-3" data-decide="${q.memberId}" data-approve="1">Let in</button>
+                            <button class="btn btn-ghost btn-sm" data-decide="${q.memberId}" data-approve="0">Decline</button>
+                        </div>
+                    </div>
+                </div>`).join("")
+                : `<div class="empty-state"><i class="bi bi-inbox"></i><div class="fw-bold text-white">No requests</div><div class="small">New requests show up here.</div></div>`;
+        } catch (err) {
+            $("reqList").innerHTML = `<div class="alert alert-danger small">${FJ.esc(err.message)}</div>`;
+        }
+    }
+
+    $("reqList").addEventListener("click", async e => {
+        const b = e.target.closest("[data-decide]");
+        if (!b) return;
+        b.disabled = true;
+        try {
+            const approve = b.dataset.approve === "1";
+            await FJ.api(`/api/rooms/${reviewing.code}/requests/${b.dataset.decide}`, { method: "POST", body: { userId: me.id, approve } });
+            $("req-" + b.dataset.decide)?.remove();
+            FJ.sound.play(approve ? "follow" : "tap");
+            FJ.toast(approve ? "Member let in" : "Request declined", "success");
+            load();
+        } catch (err) { FJ.toast(err.message, "error"); b.disabled = false; }
+    });
+
+    load();
+</script>
+</body>
+</html>

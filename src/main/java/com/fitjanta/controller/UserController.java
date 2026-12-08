@@ -42,6 +42,8 @@ public class UserController {
     private final ProfileService profiles;
     private final FitnessTargetsService targets;
     private final AvatarService avatars;
+    private final com.fitjanta.service.AccountService accounts;
+    private final com.fitjanta.service.AchievementService achievements;
 
     private static final java.util.Set<String> GOALS = java.util.Set.of("LOSE_FAT", "BUILD_MUSCLE", "STRENGTH", "MAINTAIN");
     private static final java.util.Set<String> ACTIVITY = java.util.Set.of("SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "ATHLETE");
@@ -49,7 +51,11 @@ public class UserController {
     public UserController(UserRepository userRepository, ActivityRepository activityRepository,
                           FoodLogRepository foodLogRepository, PostRepository postRepository,
                           PasswordEncoder passwordEncoder, ImageStorageService images, ProfileService profiles,
-                          FitnessTargetsService targets, AvatarService avatars) {
+                          FitnessTargetsService targets, AvatarService avatars,
+                          com.fitjanta.service.AccountService accounts,
+                          com.fitjanta.service.AchievementService achievements) {
+        this.accounts = accounts;
+        this.achievements = achievements;
         this.userRepository = userRepository;
         this.activityRepository = activityRepository;
         this.foodLogRepository = foodLogRepository;
@@ -184,8 +190,51 @@ public class UserController {
     @GetMapping("/{id}/public")
     public ResponseEntity<?> publicProfile(@PathVariable Long id) {
         return userRepository.findById(id)
+                .filter(u -> !u.isDeactivated())
                 .<ResponseEntity<?>>map(u -> ResponseEntity.ok(profiles.build(u)))
-                .orElse(ResponseEntity.status(404).body(Map.of("message", "User not found.")));
+                .orElse(ResponseEntity.status(404).body(Map.of("message", "This account isn't available.")));
+    }
+
+    // Achievements: worked out from verified data on the server, never claimed by the app
+    @GetMapping("/{id}/achievements")
+    public ResponseEntity<?> achievements(@PathVariable Long id) {
+        return userRepository.findById(id)
+                .filter(u -> !u.isDeactivated())
+                .<ResponseEntity<?>>map(u -> ResponseEntity.ok(achievements.forUser(u)))
+                .orElse(ResponseEntity.status(404).body(Map.of("message", "This account isn't available.")));
+    }
+
+    // ------------------------------------------------------------------
+    // Deactivate / delete account (password required for both)
+    // ------------------------------------------------------------------
+
+    public record AccountAction(String password, String confirm) {
+    }
+
+    @PostMapping("/{id}/deactivate")
+    public ResponseEntity<?> deactivate(@PathVariable Long id, @RequestBody AccountAction req) {
+        Optional<User> found = userRepository.findById(id);
+        if (found.isEmpty()) return ResponseEntity.status(404).body(Map.of("message", "User not found."));
+        if (req == null || !passwordOk(found.get(), req.password())) return error("Incorrect password.");
+        accounts.deactivate(found.get());
+        return ResponseEntity.ok(Map.of("message",
+                "Your account is deactivated. Log in again any time to bring it back."));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteAccount(@PathVariable Long id, @RequestBody AccountAction req) {
+        Optional<User> found = userRepository.findById(id);
+        if (found.isEmpty()) return ResponseEntity.status(404).body(Map.of("message", "User not found."));
+        if (req == null || !"DELETE".equals(req.confirm())) return error("Type DELETE to confirm.");
+        if (!passwordOk(found.get(), req.password())) return error("Incorrect password.");
+        accounts.delete(found.get());
+        return ResponseEntity.ok(Map.of("message", "Your account and all of its data have been deleted."));
+    }
+
+    private boolean passwordOk(User user, String password) {
+        if (password == null || password.isEmpty()) return false;
+        String stored = user.getPassword() == null ? "" : user.getPassword();
+        return stored.startsWith("$2") ? passwordEncoder.matches(password, stored) : stored.equals(password);
     }
 
     // ------------------------------------------------------------------
@@ -321,6 +370,11 @@ public class UserController {
 
         if (!ok) {
             return error("Incorrect password. Please try again.");
+        }
+        if (user.isDeactivated()) {
+            // Logging in again brings a deactivated account back
+            user = accounts.reactivate(user);
+            user.setReactivated(true);
         }
         return ResponseEntity.ok(user);
     }

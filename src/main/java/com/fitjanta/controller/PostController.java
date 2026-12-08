@@ -20,8 +20,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Photo posts with captions and comments (no likes).
- * Images are saved to uploads/posts/; posts and comments are rows in MySQL.
+ * Feed posts (photo, video or text), captions, likes, saves and comments.
+ * Media is stored in MySQL; posts and comments are rows in MySQL.
  */
 @RestController
 @RequestMapping("/api/posts")
@@ -37,12 +37,19 @@ public class PostController {
     private final com.fitjanta.repository.PostLikeRepository likeRepository;
     private final com.fitjanta.repository.SavedPostRepository savedRepository;
     private final com.fitjanta.repository.FollowRepository followRepository;
+    private final com.fitjanta.service.VideoStorageService videos;
+
+    private static final Set<String> TYPES = Set.of("PHOTO", "VIDEO", "TEXT");
+    private static final int MAX_TEXT_POST = 500;
+    private static final int MAX_PAGE = 30;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
                           CommentRepository commentRepository, ImageStorageService images,
                           com.fitjanta.repository.PostLikeRepository likeRepository,
                           com.fitjanta.repository.SavedPostRepository savedRepository,
-                          com.fitjanta.repository.FollowRepository followRepository) {
+                          com.fitjanta.repository.FollowRepository followRepository,
+                          com.fitjanta.service.VideoStorageService videos) {
+        this.videos = videos;
         this.savedRepository = savedRepository;
         this.followRepository = followRepository;
         this.postRepository = postRepository;
@@ -104,7 +111,11 @@ public class PostController {
     public record PostView(Long id, Long userId, String userName, String userCity, String userAvatar, int userLevel,
                            String caption, String imageUrl, LocalDateTime createdAt,
                            long commentCount, List<CommentView> latestComments,
-                           long likeCount, boolean likedByMe, boolean savedByMe) {
+                           long likeCount, boolean likedByMe, boolean savedByMe,
+                           String type, String videoUrl, int textStyle, LocalDateTime editedAt) {
+    }
+
+    public record CaptionUpdate(Long userId, String caption) {
     }
 
     public record CommentRequest(Long userId, String text) {
@@ -114,47 +125,123 @@ public class PostController {
     // Posts
     // ------------------------------------------------------------------
 
+    /**
+     * New post. type = PHOTO (image), VIDEO (video + optional cover image) or TEXT (caption only).
+     * Older app versions send no type and a photo, which still works.
+     */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> create(@RequestParam Long userId,
                                     @RequestParam(required = false) String caption,
-                                    @RequestParam("image") MultipartFile image) throws IOException {
+                                    @RequestParam(required = false) String type,
+                                    @RequestParam(required = false) Integer textStyle,
+                                    @RequestParam(value = "image", required = false) MultipartFile image,
+                                    @RequestParam(value = "video", required = false) MultipartFile video) throws IOException {
 
         Optional<User> user = userRepository.findById(userId);
-        if (user.isEmpty()) {
+        if (user.isEmpty() || user.get().isDeactivated()) {
             return error("Please log in again.");
         }
-
-        String imagePath;
-        try {
-            imagePath = images.save(image, "posts");
-        } catch (IllegalArgumentException e) {
-            return error(e.getMessage());
-        }
+        String kind = type == null || type.isBlank() ? "PHOTO" : type.trim().toUpperCase();
+        if (!TYPES.contains(kind)) return error("Choose photo, video or text.");
 
         String cleanCaption = caption == null ? "" : caption.trim();
         if (cleanCaption.length() > MAX_CAPTION) cleanCaption = cleanCaption.substring(0, MAX_CAPTION);
 
         Post post = new Post();
         post.setUserId(userId);
+        post.setType(kind);
+
+        String imagePath = null, videoPath = null;
+        try {
+            switch (kind) {
+                case "TEXT" -> {
+                    if (cleanCaption.isEmpty()) return error("Write something first.");
+                    if (cleanCaption.length() > MAX_TEXT_POST) {
+                        return error("Text posts can be up to " + MAX_TEXT_POST + " characters.");
+                    }
+                    post.setTextStyle(textStyle == null ? 0 : Math.floorMod(textStyle, 6));
+                }
+                case "VIDEO" -> {
+                    if (video == null || video.isEmpty()) return error("Choose a video first.");
+                    videoPath = videos.save(video);
+                    if (image != null && !image.isEmpty()) imagePath = images.save(image, "posts");   // cover frame
+                }
+                default -> imagePath = images.save(image, "posts");
+            }
+        } catch (IllegalArgumentException e) {
+            videos.delete(videoPath);
+            return error(e.getMessage());
+        }
+
         post.setCaption(cleanCaption);
         post.setImagePath(imagePath);
+        post.setVideoPath(videoPath);
         post = postRepository.save(post);
 
         return ResponseEntity.ok(views(List.of(post), userId).get(0));
     }
 
+    // Edit the caption (or the text of a text post). Only the author can.
+    @PutMapping("/{id}")
+    public ResponseEntity<?> editCaption(@PathVariable Long id, @RequestBody CaptionUpdate req) {
+        if (req == null || req.userId() == null) return error("Please log in again.");
+        Optional<Post> found = postRepository.findById(id);
+        if (found.isEmpty() || !Objects.equals(found.get().getUserId(), req.userId())) {
+            return ResponseEntity.status(404).body(Map.of("message", "Post not found."));
+        }
+        Post post = found.get();
+        String text = req.caption() == null ? "" : req.caption().trim();
+        if ("TEXT".equals(post.getType())) {
+            if (text.isEmpty()) return error("A text post can't be empty. Delete it instead.");
+            if (text.length() > MAX_TEXT_POST) return error("Text posts can be up to " + MAX_TEXT_POST + " characters.");
+        } else if (text.length() > MAX_CAPTION) {
+            return error("Captions can be up to " + MAX_CAPTION + " characters.");
+        }
+        if (!text.equals(post.getCaption())) {
+            post.setCaption(text);
+            post.setEditedAt(LocalDateTime.now());
+            post = postRepository.save(post);
+        }
+        return ResponseEntity.ok(views(List.of(post), req.userId()).get(0));
+    }
+
     // Community feed, newest first (viewerId marks the posts this user liked / saved).
     // scope=following shows only people the viewer follows (and their own posts).
+    // Paging: limit = posts per page, before = id of the last post already shown.
+    // type = PHOTO / VIDEO / TEXT to show one kind only.
     @GetMapping
     public List<PostView> feed(@RequestParam(required = false) Long viewerId,
-                               @RequestParam(required = false) String scope) {
-        List<Post> posts = postRepository.findAllByOrderByIdDesc();
+                               @RequestParam(required = false) String scope,
+                               @RequestParam(required = false) Long before,
+                               @RequestParam(required = false) Integer limit,
+                               @RequestParam(required = false) String type) {
+        Set<Long> hidden = new HashSet<>(userRepository.deactivatedIds());
+        Set<Long> only = null;
         if ("following".equalsIgnoreCase(scope) && viewerId != null) {
-            Set<Long> ids = new HashSet<>(followRepository.followingIds(viewerId));
-            ids.add(viewerId);
-            posts = posts.stream().filter(p -> ids.contains(p.getUserId())).toList();
+            only = new HashSet<>(followRepository.followingIds(viewerId));
+            only.add(viewerId);
         }
-        return views(posts, viewerId);
+        String kind = type == null || type.isBlank() ? null : type.trim().toUpperCase();
+        int size = limit == null ? Integer.MAX_VALUE : Math.max(1, Math.min(MAX_PAGE, limit));
+        long cursor = before == null ? Long.MAX_VALUE : before;
+
+        List<Post> page = new ArrayList<>();
+        // Read newest-first in batches until the page is full (filters are applied in memory)
+        while (page.size() < size) {
+            List<Post> batch = postRepository.findByIdLessThanOrderByIdDesc(cursor,
+                    org.springframework.data.domain.PageRequest.of(0, 60));
+            if (batch.isEmpty()) break;
+            for (Post p : batch) {
+                cursor = p.getId();
+                if (hidden.contains(p.getUserId())) continue;
+                if (only != null && !only.contains(p.getUserId())) continue;
+                if (kind != null && !kind.equals(p.getType())) continue;
+                page.add(p);
+                if (page.size() >= size) break;
+            }
+            if (batch.size() < 60) break;
+        }
+        return views(page, viewerId);
     }
 
     // Save / unsave a post (bookmark, private)
@@ -201,6 +288,8 @@ public class PostController {
 
     @GetMapping("/user/{userId}")
     public List<PostView> byUser(@PathVariable Long userId, @RequestParam(required = false) Long viewerId) {
+        if (!Objects.equals(userId, viewerId)
+                && userRepository.findById(userId).map(User::isDeactivated).orElse(true)) return List.of();
         return views(postRepository.findByUserIdOrderByIdDesc(userId), viewerId);
     }
 
@@ -212,6 +301,7 @@ public class PostController {
             return ResponseEntity.status(404).body(Map.of("message", "Post not found."));
         }
         images.delete(post.get().getImagePath());
+        videos.delete(post.get().getVideoPath());
         commentRepository.deleteByPostId(id);
         likeRepository.deleteByPostId(id);
         savedRepository.deleteByPostId(id);
@@ -308,7 +398,8 @@ public class PostController {
                     p.getCaption(), p.getImagePath(), p.getCreatedAt(),
                     counts.getOrDefault(p.getId(), 0L), latest,
                     likeCounts.getOrDefault(p.getId(), 0L), likedByViewer.contains(p.getId()),
-                    savedByViewer.contains(p.getId()));
+                    savedByViewer.contains(p.getId()),
+                    p.getType(), p.getVideoPath(), p.getTextStyle(), p.getEditedAt());
         }).toList();
     }
 

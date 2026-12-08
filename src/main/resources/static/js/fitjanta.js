@@ -42,6 +42,7 @@ const FJ = (() => {
         if (!u) return null;
         try {
             const fresh = await api("/api/users/" + u.id);
+            if (fresh && fresh.deactivated) { logout(); return null; }
             setUser(fresh);
             return fresh;
         } catch (e) {
@@ -208,9 +209,11 @@ const FJ = (() => {
         const items = [
             ["home", "home.html", "bi-house-door-fill", "Home"],
             ["food", "food.html", "bi-egg-fried", "Food AI"],
-            ["post", "new-post.html", "bi-plus-lg", ""],
             ["feed", "feed.html", "bi-images", "Feed"],
-            ["coach", "coach.html", "bi-trophy-fill", "Coach"]
+            ["post", "new-post.html", "bi-plus-lg", ""],
+            ["map", "map.html", "bi-geo-alt-fill", "Map"],
+            ["challenges", "challenges.html", "bi-flag-fill", "Challenges"],
+            ["coach", "coach.html", "bi-lightning-charge-fill", "Coach"]
         ];
         const html = items.map(([key, href, icon, label]) => key === "post"
             ? `<a href="${href}" class="nav-plus" aria-label="New post"><span><i class="bi ${icon}"></i></span></a>`
@@ -586,6 +589,103 @@ const FJ = (() => {
 
     function FJfmt(n) { return fmt(n); }
 
+    // ------------------------------------------------------------------
+    // Posts: photo, video or text (shared by the feed and profiles)
+    // ------------------------------------------------------------------
+
+    const TEXT_STYLES = 6;
+
+    /** The media part of a post card. */
+    function postMedia(p, opts = {}) {
+        const type = p.type || "PHOTO";
+        if (type === "TEXT") {
+            const longText = (p.caption || "").length > 160;
+            return `<div class="post-media text-post ts-${p.textStyle || 0} ${longText ? "small-text" : ""}" data-like-dbl="${p.id}" style="aspect-ratio:auto">${formatCaption(p.caption)}</div>`;
+        }
+        if (type === "VIDEO") {
+            return `<div class="post-media video" data-like-dbl="${p.id}">
+                <video src="${esc(p.videoUrl)}" ${p.imageUrl ? `poster="${esc(p.imageUrl)}"` : ""} playsinline muted loop preload="metadata" data-autoplay></video>
+                <span class="vid-badge"><i class="bi bi-play-fill"></i> Video</span>
+                <button class="vid-sound" data-vid-sound aria-label="Sound on or off" data-sound="none"><i class="bi bi-volume-mute-fill"></i></button>
+            </div>`;
+        }
+        return `<div class="post-media" data-like-dbl="${p.id}" style="position:relative">
+                <img src="${esc(p.imageUrl)}" alt="Post by ${esc(p.userName || "")}" loading="lazy" onload="this.classList.add('loaded')">
+            </div>`;
+    }
+
+    /** A square grid tile for profiles. */
+    function postTile(p) {
+        const type = p.type || "PHOTO";
+        const inner = type === "TEXT"
+            ? `<span class="tile-text ts-${p.textStyle || 0}">${esc((p.caption || "").slice(0, 90))}</span>`
+            : p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" loading="lazy">`
+            : `<span class="tile-text" style="background:#000"><i class="bi bi-camera-video fs-3"></i></span>`;
+        const badge = type === "VIDEO" ? `<i class="bi bi-play-btn-fill tile-badge"></i>` : type === "TEXT" ? `<i class="bi bi-chat-quote-fill tile-badge"></i>` : "";
+        return inner + badge;
+    }
+
+    // Videos in view play muted (like Instagram); out of view they pause
+    let videoObserver = null;
+    function watchVideos(root = document) {
+        if (!("IntersectionObserver" in window)) return;
+        if (!videoObserver) {
+            videoObserver = new IntersectionObserver(entries => entries.forEach(en => {
+                const v = en.target;
+                if (en.isIntersecting && en.intersectionRatio > 0.6) { v.play().catch(() => {}); }
+                else { v.pause(); }
+            }), { threshold: [0, 0.6, 1] });
+        }
+        root.querySelectorAll("video[data-autoplay]:not([data-watched])").forEach(v => {
+            v.dataset.watched = "1";
+            videoObserver.observe(v);
+        });
+    }
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-vid-sound]");
+        if (!b) return;
+        e.stopPropagation();
+        const v = b.parentElement.querySelector("video");
+        if (!v) return;
+        v.muted = !v.muted;
+        if (!v.muted) document.querySelectorAll("video[data-autoplay]").forEach(o => { if (o !== v) o.muted = true; });
+        document.querySelectorAll("[data-vid-sound] i").forEach(i => {
+            const vv = i.closest(".post-media").querySelector("video");
+            i.className = "bi " + (vv && !vv.muted ? "bi-volume-up-fill" : "bi-volume-mute-fill");
+        });
+        v.play().catch(() => {});
+    });
+
+    /** Grabs a cover frame from a video file (JPEG blob) for the post grid and poster. */
+    async function videoCover(file) {
+        const url = URL.createObjectURL(file);
+        try {
+            const v = document.createElement("video");
+            v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+            await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("This video format isn't supported by your browser.")); });
+            const duration = v.duration || 0;
+            v.currentTime = Math.min(1, duration / 3);
+            await new Promise(res => { v.onseeked = res; setTimeout(res, 1500); });
+            const scale = Math.min(1, 1080 / Math.max(v.videoWidth, v.videoHeight));
+            const c = document.createElement("canvas");
+            c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+            c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+            const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.82));
+            return { blob, duration };
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
+    // Greets a member who came back by logging in to a deactivated account
+    try {
+        if (sessionStorage.getItem("fjWelcomeBack")) {
+            sessionStorage.removeItem("fjWelcomeBack");
+            window.addEventListener("load", () => setTimeout(() => toast("Welcome back! Your account is active again.", "success"), 600));
+        }
+    } catch (e) { /* storage blocked */ }
+
+
     // Wake the server as soon as any page opens, so it is ready by the time
     // the user taps something (the free server sleeps when nobody uses it).
     try { fetch(API_BASE + "/api/auth/status", { cache: "no-store" }).catch(() => {}); } catch (e) { /* ignore */ }
@@ -655,7 +755,7 @@ const FJ = (() => {
         user, setUser, logout, requireUser, refreshUser, api, API_BASE, withBase,
         esc, initials, avatar, avatarOf, profileHref, colorFor, distanceKm, fmtDistance, timeAgo, greeting, fmt, brand, nav, toast, haptic,
         countUp, celebrate, setLoading, compressImage, formatCaption, activityMeta, sound, goalLabel,
-        routeSvg, workoutTile, proofBadge,
+        routeSvg, workoutTile, proofBadge, postMedia, postTile, watchVideos, videoCover, TEXT_STYLES,
         GOALS
     };
 })();

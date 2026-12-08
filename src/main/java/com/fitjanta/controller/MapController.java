@@ -71,6 +71,7 @@ public class MapController {
         List<MapTerritory> territories = new ArrayList<>();
         for (Territory t : territoryRepository.findAll()) {
             User owner = byId.get(t.getUserId());
+            if (owner == null && t.getUserId() != null) continue;   // owner deactivated their account
             Double dist = myPos == null ? null
                     : Math.round(geo.distanceKm(myPos[0], myPos[1], t.getLatitude(), t.getLongitude()) * 10) / 10.0;
             territories.add(new MapTerritory(t.getId(), t.getName(), t.getLatitude(), t.getLongitude(), t.getRadius(),

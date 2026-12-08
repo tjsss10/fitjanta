@@ -77,6 +77,18 @@ public class User {
     @Column(length = 1000)
     private String avatarConfig;
 
+    // Food preference for meal suggestions: NONVEG, EGG, VEG, VEGAN
+    @Column(length = 8)
+    private String dietType;
+
+    // Deactivated accounts are hidden everywhere until the owner logs in again
+    private Boolean deactivated;
+    private LocalDateTime deactivatedAt;
+
+    // Only in the login reply: true when logging in brought a deactivated account back
+    @Transient
+    private boolean reactivated;
+
     public User() {
     }
 
@@ -177,6 +189,20 @@ public class User {
 
     public boolean isAutoCalories() { return autoCalories != null && autoCalories; }
     public void setAutoCalories(Boolean autoCalories) { this.autoCalories = autoCalories; }
+
+    public String getDietType() { return dietType; }
+    public void setDietType(String dietType) { this.dietType = dietType; }
+
+    public boolean isDeactivated() { return deactivated != null && deactivated; }
+    public void setDeactivated(Boolean deactivated) { this.deactivated = deactivated; }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public LocalDateTime getDeactivatedAt() { return deactivatedAt; }
+    public void setDeactivatedAt(LocalDateTime deactivatedAt) { this.deactivatedAt = deactivatedAt; }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public boolean isReactivated() { return reactivated; }
+    public void setReactivated(boolean reactivated) { this.reactivated = reactivated; }
 
     public String getAvatarConfig() { return avatarConfig; }
     public void setAvatarConfig(String avatarConfig) { this.avatarConfig = avatarConfig; }

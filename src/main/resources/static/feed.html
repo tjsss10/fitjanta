@@ -6,7 +6,7 @@
     <title>Feed · FitJanta</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="css/fitjanta.css" rel="stylesheet">
@@ -29,26 +29,37 @@
             <span class="wordmark">FIT<span>JANTA</span></span>
         </a>
         <span class="flex-grow-1"></span>
+        <a href="pump.html" class="icon-btn" aria-label="Pump: motivation reels"><i class="bi bi-fire"></i></a>
+        <a href="rooms.html" class="icon-btn position-relative" aria-label="Chat rooms"><i class="bi bi-chat-dots"></i><span id="roomsDot" class="position-absolute top-0 start-100 translate-middle p-1 rounded-circle d-none" style="background:var(--fj-red)"></span></a>
         <button class="icon-btn" id="refreshBtn" aria-label="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
-        <a href="new-post.html" class="icon-btn" aria-label="New post"><i class="bi bi-plus-square"></i></a>
     </header>
 
     <!-- Share prompt -->
-    <a href="new-post.html" class="fj-card tight d-flex align-items-center gap-3 text-decoration-none text-white mb-3 pressable reveal d1">
+    <div class="fj-card tight d-flex align-items-center gap-2 mb-3 reveal d1">
         <span id="meAvatar"></span>
-        <span class="flex-grow-1 text-muted">Share today's workout or meal…</span>
-        <span class="icon-btn" style="background:var(--fj-grad);border:0"><i class="bi bi-camera-fill"></i></span>
-    </a>
+        <a href="new-post.html?type=TEXT" class="flex-grow-1 text-muted text-decoration-none">What's on your mind?</a>
+        <a href="new-post.html?type=PHOTO" class="icon-btn" aria-label="Photo post"><i class="bi bi-camera-fill text-gold"></i></a>
+        <a href="new-post.html?type=VIDEO" class="icon-btn" aria-label="Video post"><i class="bi bi-camera-video-fill text-gold"></i></a>
+    </div>
+    <div id="ptr" class="ptr"><i class="bi bi-arrow-down-circle me-2"></i><span>Pull to refresh</span></div>
 
     <div class="feed-switch reveal d1" role="tablist">
         <button class="active" data-scope="all" role="tab"><i class="bi bi-stars me-1"></i>For you</button>
         <button data-scope="following" role="tab"><i class="bi bi-people me-1"></i>Following</button>
     </div>
 
+    <div class="type-chips reveal d1" id="typeChips">
+        <button class="chip active" data-type="">All</button>
+        <button class="chip" data-type="PHOTO"><i class="bi bi-image"></i>Photos</button>
+        <button class="chip" data-type="VIDEO"><i class="bi bi-play-btn"></i>Videos</button>
+        <button class="chip" data-type="TEXT"><i class="bi bi-chat-quote"></i>Thoughts</button>
+    </div>
+
     <section id="feed">
         <div class="skeleton mb-3" style="height:480px"></div>
         <div class="skeleton" style="height:480px"></div>
     </section>
+    <div id="feedFoot"></div>
 
 </main>
 
@@ -65,6 +76,26 @@
         <input class="form-control" id="commentInput" maxlength="500" placeholder="Add a comment…" enterkeyhint="send">
         <button class="btn btn-grad send" id="sendBtn" type="submit" aria-label="Post comment" disabled><i class="bi bi-send-fill"></i></button>
     </form>
+</div>
+
+<!-- Edit caption -->
+<div class="modal fade" id="editPostModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="editPostForm" style="background:var(--fj-bg-2);border:1px solid var(--fj-border-strong);border-radius:22px">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-800" id="editPostTitle">Edit caption</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <textarea class="form-control" id="editPostText" rows="5" maxlength="2200"></textarea>
+                <div class="text-end small text-muted mt-1"><span id="editPostCount">0</span>/<span id="editPostMax">2200</span></div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-grad px-4" id="editPostSave">Save</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -99,37 +130,43 @@
 
     function postCard(p, i) {
         const mine = p.userId === me.id;
+        const isText = p.type === "TEXT";
         const long = (p.caption || "").length > 140 || (p.caption || "").split("\n").length > 3;
         const href = FJ.profileHref(p.userId);
+        const edited = p.editedAt ? `<span class="edited-tag">· edited</span>` : "";
         return `
-        <article class="post-card reveal d${Math.min(i + 1, 6)}" id="post-${p.id}">
+        <article class="post-card reveal d${Math.min((i % 6) + 1, 6)}" id="post-${p.id}">
             <div class="post-head">
                 <a href="${href}">${FJ.avatar(p.userName, 40, true, p.userAvatar)}</a>
                 <div class="flex-grow-1 min-w-0">
                     <div class="name"><a class="user-link" href="${href}">${FJ.esc(p.userName)}</a> <span class="badge rounded-pill tint-orange ms-1" style="font-size:.62rem">Lv ${p.userLevel}</span></div>
-                    <div class="meta">${p.userCity ? `<i class="bi bi-geo-alt"></i> ${FJ.esc(p.userCity)} · ` : ""}${FJ.timeAgo(p.createdAt)}</div>
+                    <div class="meta">${p.userCity ? `<i class="bi bi-geo-alt"></i> ${FJ.esc(p.userCity)} · ` : ""}${FJ.timeAgo(p.createdAt)}${edited}</div>
                 </div>
                 ${mine ? `<div class="dropdown">
                     <button class="icon-btn" style="width:36px;height:36px;background:transparent;border:0" data-bs-toggle="dropdown" aria-label="Post options"><i class="bi bi-three-dots"></i></button>
                     <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button class="dropdown-item" data-edit="${p.id}"><i class="bi bi-pencil me-2"></i>${isText ? "Edit text" : "Edit caption"}</button></li>
                         <li><button class="dropdown-item text-danger" data-delete="${p.id}"><i class="bi bi-trash3 me-2"></i>Delete post</button></li>
                     </ul></div>` : ""}
             </div>
-            <div class="post-media" data-like-dbl="${p.id}" style="position:relative">
-                <img src="${FJ.esc(p.imageUrl)}" alt="Post by ${FJ.esc(p.userName)}" loading="lazy" onload="this.classList.add('loaded')">
-            </div>
+            ${FJ.postMedia(p)}
             <div class="post-actions">
                 <button class="pa-btn like-btn ${p.likedByMe ? "liked" : ""}" data-like="${p.id}" data-sound="none" aria-label="Like" aria-pressed="${!!p.likedByMe}"><i class="bi ${p.likedByMe ? "bi-heart-fill" : "bi-heart"}"></i><span class="lc">${p.likeCount || ""}</span></button>
                 <button class="pa-btn" data-comments="${p.id}" aria-label="Comments"><i class="bi bi-chat"></i><span class="cc">${p.commentCount || ""}</span></button>
                 <button class="pa-btn ms-auto save-btn ${p.savedByMe ? "saved" : ""}" data-save="${p.id}" data-sound="none" aria-label="Save post"><i class="bi ${p.savedByMe ? "bi-bookmark-fill" : "bi-bookmark"}"></i></button>
             </div>
             <div class="px-3 small fw-bold likes-line" ${p.likeCount ? "" : 'style="display:none"'}>${likesText(p.likeCount)}</div>
-            ${p.caption ? `<div class="post-body pt-1">
-                <div class="caption ${long ? "clamp" : ""}"><a class="user-link fw-bold me-1" href="${href}">${FJ.esc(p.userName.split(" ")[0])}</a>${FJ.formatCaption(p.caption)}</div>
-                ${long ? `<button class="more mt-1" data-more>more</button>` : ""}
-            </div>` : `<div class="pb-1"></div>`}
+            <div class="caption-slot">${captionHtml(p, href, long)}</div>
             <div class="comments-slot">${commentsPreview(p)}</div>
         </article>`;
+    }
+
+    function captionHtml(p, href, long) {
+        if (p.type === "TEXT" || !p.caption) return `<div class="pb-1"></div>`;
+        return `<div class="post-body pt-1">
+                <div class="caption ${long ? "clamp" : ""}"><a class="user-link fw-bold me-1" href="${href || FJ.profileHref(p.userId)}">${FJ.esc(p.userName.split(" ")[0])}</a>${FJ.formatCaption(p.caption)}</div>
+                ${long ? `<button class="more mt-1" data-more>more</button>` : ""}
+            </div>`;
     }
 
     let scope = "all";
@@ -185,11 +222,25 @@
         }
     });
 
+    const PAGE = 8;
+    let type = "";
+    let cursor = null, loadingMore = false, done = false, loadToken = 0;
+
+    function feedUrl(before, limit) {
+        return `/api/posts?viewerId=${me.id}&limit=${limit}${scope === "following" ? "&scope=following" : ""}${type ? "&type=" + type : ""}${before ? "&before=" + before : ""}`;
+    }
+
+    // First page (or refresh)
     async function load() {
+        const token = ++loadToken;
+        cursor = null; done = false; posts = [];
+        $("feedFoot").innerHTML = "";
         try {
-            posts = await FJ.api(`/api/posts?viewerId=${me.id}${scope === "following" ? "&scope=following" : ""}`);
+            const page = await FJ.api(feedUrl(null, PAGE));
+            if (token !== loadToken) return;
+            posts = page;
             const feed = $("feed");
-            if (!posts.length && scope === "following") {
+            if (!posts.length && scope === "following" && !type) {
                 feed.innerHTML = `<div class="fj-card text-center py-4">
                     <i class="bi bi-people fs-1 text-gold"></i>
                     <div class="fw-bold text-white fs-5 mt-2">Follow athletes you like</div>
@@ -199,22 +250,107 @@
                 return;
             }
             if (!posts.length) {
+                const what = { PHOTO: "photo posts", VIDEO: "videos", TEXT: "thoughts" }[type] || "posts";
                 feed.innerHTML = `<div class="fj-card empty-state">
                     <i class="bi bi-images"></i>
-                    <div class="fw-bold text-white fs-5">No posts yet</div>
+                    <div class="fw-bold text-white fs-5">No ${what} yet</div>
                     <div class="small mb-3">Be the first to inspire the FitJanta crew.</div>
-                    <a href="new-post.html" class="btn btn-grad px-4"><i class="bi bi-camera-fill me-1"></i> Create first post</a></div>`;
+                    <a href="new-post.html${type ? "?type=" + type : ""}" class="btn btn-grad px-4"><i class="bi bi-plus-lg me-1"></i> Create a post</a></div>`;
                 return;
             }
             feed.innerHTML = posts.map(postCard).join("");
+            FJ.watchVideos(feed);
+            cursor = posts[posts.length - 1].id;
+            done = page.length < PAGE;
+            renderFoot();
+            topId = posts[0].id;
             if (location.hash) {
                 const target = document.querySelector(location.hash);
                 if (target) setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
             }
         } catch (e) {
-            $("feed").innerHTML = `<div class="alert alert-danger">${FJ.esc(e.message)}</div>`;
+            if (token === loadToken) $("feed").innerHTML = `<div class="alert alert-danger">${FJ.esc(e.message)}</div>`;
         }
     }
+
+    // Next pages, loaded as you scroll
+    async function loadMore() {
+        if (loadingMore || done || !cursor) return;
+        loadingMore = true;
+        const token = loadToken;
+        renderFoot(true);
+        try {
+            const page = await FJ.api(feedUrl(cursor, PAGE));
+            if (token !== loadToken) return;
+            const fresh = page.filter(p => !posts.some(x => x.id === p.id));
+            posts.push(...fresh);
+            const start = posts.length - fresh.length;
+            $("feed").insertAdjacentHTML("beforeend", fresh.map((p, i) => postCard(p, start + i)).join(""));
+            FJ.watchVideos($("feed"));
+            if (page.length) cursor = page[page.length - 1].id;
+            done = page.length < PAGE;
+        } catch (e) {
+            FJ.toast(e.message, "error");
+        } finally {
+            loadingMore = false;
+            renderFoot();
+        }
+    }
+
+    function renderFoot(busy) {
+        $("feedFoot").innerHTML = busy ? `<div class="feed-loader"><span class="plate-spinner me-2"></span>Loading more</div>`
+            : done ? (posts.length > 2 ? `<div class="feed-end"><i class="bi bi-check2-circle me-1"></i>You're all caught up</div>` : "")
+            : `<div id="sentinel" style="height:1px"></div>`;
+        const sentinel = document.getElementById("sentinel");
+        if (sentinel) moreObserver.observe(sentinel);
+    }
+    const moreObserver = new IntersectionObserver(entries => {
+        if (entries.some(e => e.isIntersecting)) loadMore();
+    }, { rootMargin: "900px 0px" });
+
+    // "New posts" pill: checks for newer posts every minute while the page is open
+    let topId = 0;
+    setInterval(async () => {
+        if (document.hidden || window.scrollY < 200 || !topId) return;
+        try {
+            const latest = await FJ.api(feedUrl(null, 1));
+            if (latest.length && latest[0].id > topId && !document.getElementById("newPill")) {
+                document.body.insertAdjacentHTML("beforeend", `<button class="new-posts-pill" id="newPill"><i class="bi bi-arrow-up me-1"></i>New posts</button>`);
+                document.getElementById("newPill").onclick = () => {
+                    document.getElementById("newPill").remove();
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    load();
+                };
+            }
+        } catch (e) { /* ignore */ }
+    }, 60000);
+
+    // Feed type chips
+    $("typeChips").addEventListener("click", e => {
+        const b = e.target.closest("[data-type]");
+        if (!b || b.dataset.type === type) return;
+        type = b.dataset.type;
+        document.querySelectorAll("#typeChips .chip").forEach(x => x.classList.toggle("active", x === b));
+        $("feed").innerHTML = `<div class="skeleton mb-3" style="height:420px"></div>`;
+        load();
+    });
+
+    // Pull to refresh (touch screens)
+    let pullStart = null;
+    window.addEventListener("touchstart", e => { pullStart = window.scrollY <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    window.addEventListener("touchmove", e => {
+        if (pullStart == null) return;
+        const d = Math.max(0, Math.min(90, e.touches[0].clientY - pullStart));
+        $("ptr").style.height = d * 0.6 + "px";
+        $("ptr").querySelector("span").textContent = d > 70 ? "Release to refresh" : "Pull to refresh";
+    }, { passive: true });
+    window.addEventListener("touchend", () => {
+        if (pullStart == null) return;
+        const h = parseFloat($("ptr").style.height) || 0;
+        $("ptr").style.height = "0";
+        pullStart = null;
+        if (h > 40) { FJ.haptic(); load(); }
+    });
 
     // ---------------- Comments sheet ----------------
 
@@ -317,12 +453,15 @@
             more.remove();
             return;
         }
+        const ed = e.target.closest("[data-edit]");
+        if (ed) { openEdit(Number(ed.dataset.edit)); return; }
         const del = e.target.closest("[data-delete]");
         if (del) {
             if (!confirm("Delete this post? This can't be undone.")) return;
             try {
                 await FJ.api(`/api/posts/${del.dataset.delete}?userId=${me.id}`, { method: "DELETE" });
                 document.getElementById("post-" + del.dataset.delete)?.remove();
+                posts = posts.filter(x => x.id !== Number(del.dataset.delete));
                 FJ.toast("Post deleted", "success");
             } catch (err) {
                 FJ.toast(err.message, "error");
@@ -400,7 +539,51 @@
         } else lastTap = { id, t: now };
     });
 
-    $("refreshBtn").addEventListener("click", () => { FJ.haptic(); load(); });
+    // ---------------- Edit caption ----------------
+    const editModal = new bootstrap.Modal($("editPostModal"));
+    let editingId = null;
+    function openEdit(id) {
+        const p = posts.find(x => x.id === id);
+        if (!p) return;
+        editingId = id;
+        const max = p.type === "TEXT" ? 500 : 2200;
+        $("editPostTitle").textContent = p.type === "TEXT" ? "Edit your post" : "Edit caption";
+        $("editPostText").maxLength = max;
+        $("editPostMax").textContent = max;
+        $("editPostText").value = p.caption || "";
+        $("editPostCount").textContent = (p.caption || "").length;
+        editModal.show();
+    }
+    $("editPostText").addEventListener("input", () => $("editPostCount").textContent = $("editPostText").value.length);
+    $("editPostModal").addEventListener("shown.bs.modal", () => $("editPostText").focus());
+    $("editPostForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const btn = $("editPostSave");
+        FJ.setLoading(btn, true, "Saving");
+        try {
+            const updated = await FJ.api(`/api/posts/${editingId}`, { method: "PUT", body: { userId: me.id, caption: $("editPostText").value } });
+            const i = posts.findIndex(x => x.id === editingId);
+            if (i >= 0) {
+                posts[i] = updated;
+                const card = $("post-" + editingId);
+                if (card) card.outerHTML = postCard(updated, i);
+                FJ.watchVideos($("feed"));
+            }
+            editModal.hide();
+            FJ.toast("Post updated", "success");
+        } catch (err) {
+            FJ.toast(err.message, "error");
+        } finally {
+            FJ.setLoading(btn, false);
+        }
+    });
+
+    // Red dot on the rooms icon when there are unread messages or join requests
+    FJ.api(`/api/rooms?userId=${me.id}`).then(list => {
+        if (list.some(r => r.unread > 0 || r.pendingCount > 0)) $("roomsDot").classList.remove("d-none");
+    }).catch(() => {});
+
+    $("refreshBtn").addEventListener("click", () => { FJ.haptic(); window.scrollTo({ top: 0, behavior: "smooth" }); load(); });
     load();
 </script>
 </body>

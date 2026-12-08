@@ -13,6 +13,9 @@ import java.util.Map;
 @Service
 public class ChallengeVerifier {
 
+    /** No single challenge may give more than this (stops invented "free XP" challenges). */
+    public static final int MAX_CHALLENGE_XP = 300;
+
     private final ActivityRepository activityRepository;
     private final FoodLogRepository foodLogRepository;
 
@@ -26,6 +29,9 @@ public class ChallengeVerifier {
      * Returns null when proven, otherwise what is still missing.
      */
     public String missingProof(Challenge c, Long userId) {
+        if (c.getTarget() <= 0 || c.getXp() > MAX_CHALLENGE_XP) {
+            return "This challenge isn't valid.";
+        }
         String type = c.getActivityType() == null ? "" : c.getActivityType().trim().toLowerCase();
         if (type.equals("nutrition")) {
             return foodLogRepository.existsByUserIdAndHealthScoreGreaterThanEqual(userId, c.getTarget()) ? null

@@ -6,7 +6,7 @@
     <title>New post · FitJanta</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="css/fitjanta.css" rel="stylesheet">
@@ -29,6 +29,13 @@
         <button id="shareTop" class="btn btn-sm btn-grad px-3" disabled>Share</button>
     </header>
 
+    <!-- What kind of post -->
+    <div class="post-type-tabs reveal d1" role="tablist" id="typeTabs">
+        <button class="active" data-type="PHOTO" role="tab"><i class="bi bi-image me-1"></i>Photo</button>
+        <button data-type="VIDEO" role="tab"><i class="bi bi-camera-video me-1"></i>Video</button>
+        <button data-type="TEXT" role="tab"><i class="bi bi-chat-quote me-1"></i>Text</button>
+    </div>
+
     <!-- Photo picker -->
     <label class="upload-drop reveal d1" id="drop" for="photo">
         <i class="bi bi-camera"></i>
@@ -38,6 +45,25 @@
         <span class="btn btn-sm btn-ghost change-btn d-none" id="changeBtn"><i class="bi bi-arrow-repeat me-1"></i>Change</span>
     </label>
     <input type="file" id="photo" accept="image/*" class="d-none">
+
+    <!-- Video picker -->
+    <label class="upload-drop d-none" id="vdrop" for="video">
+        <i class="bi bi-camera-video"></i>
+        <div class="fw-bold text-white">Tap to add a video</div>
+        <div class="small">Up to 60 seconds · MP4, MOV or WEBM · max 40 MB</div>
+        <video id="vpreview" class="d-none" playsinline muted loop autoplay></video>
+        <span class="btn btn-sm btn-ghost change-btn d-none" id="vchangeBtn"><i class="bi bi-arrow-repeat me-1"></i>Change</span>
+    </label>
+    <input type="file" id="video" accept="video/mp4,video/quicktime,video/webm,video/*" class="d-none">
+
+    <!-- Text post preview + colour -->
+    <section class="d-none" id="textBox">
+        <div class="post-card m-0"><div class="text-post ts-0" id="textPreview" style="border-radius:20px">Your words, on a card.</div></div>
+        <div class="d-flex justify-content-between align-items-center mt-2">
+            <span class="small text-muted">Card colour</span>
+            <div class="style-dots" id="styleDots"></div>
+        </div>
+    </section>
 
     <!-- Caption -->
     <section class="fj-card mt-3 reveal d2">
@@ -50,7 +76,7 @@
         <div class="d-flex justify-content-between align-items-center mt-2">
             <div class="chip-scroll m-0 p-0" id="tags"></div>
         </div>
-        <div class="text-end small text-muted mt-2"><span id="count">0</span>/2200</div>
+        <div class="text-end small text-muted mt-2"><span id="count">0</span>/<span id="maxCount">2200</span></div>
     </section>
 
     <!-- Live preview of hashtags -->
@@ -66,7 +92,7 @@
     <button id="shareBtn" class="btn btn-grad w-100 py-3 mt-3" disabled>
         <i class="bi bi-send-fill me-1"></i> Share to feed
     </button>
-    <p class="text-center small text-muted mt-2 mb-0"><i class="bi bi-shield-check me-1"></i>Posts are visible to everyone on FitJanta.</p>
+    <p class="text-center small text-muted mt-2 mb-0"><i class="bi bi-shield-check me-1"></i>Posts are visible to everyone on FitJanta. You can edit the caption or delete a post any time.</p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -77,28 +103,91 @@
     $("meAvatar").innerHTML = FJ.avatarOf(me, 34);
     $("meName").textContent = me.name;
 
-    const QUICK_TAGS = ["#FitJanta", "#WorkoutDone", "#HealthyEating", "#MorningRun", "#NoExcuses", "#GymLife", "#YogaVibes", "#DesiFit"];
+    const QUICK_TAGS = ["#FitJanta", "#WorkoutDone", "#HealthyEating", "#MorningRun", "#NoExcuses", "#GymLife", "#PrepLife", "#DesiFit"];
     $("tags").innerHTML = QUICK_TAGS.map(t => `<button type="button" class="chip" data-tag="${t}">${t}</button>`).join("");
 
-    let photoBlob = null;
+    const MAX_VIDEO_MB = 40, MAX_VIDEO_SECONDS = 62, MAX_TEXT = 500;
+    let type = "PHOTO";
+    let photoBlob = null, videoFile = null, videoCover = null, textStyle = 0;
 
+    // ---- Type tabs ----
+    function setType(t) {
+        type = t;
+        document.querySelectorAll("#typeTabs button").forEach(b => b.classList.toggle("active", b.dataset.type === t));
+        $("drop").classList.toggle("d-none", t !== "PHOTO");
+        $("vdrop").classList.toggle("d-none", t !== "VIDEO");
+        $("textBox").classList.toggle("d-none", t !== "TEXT");
+        $("caption").maxLength = t === "TEXT" ? MAX_TEXT : 2200;
+        $("maxCount").textContent = t === "TEXT" ? MAX_TEXT : 2200;
+        $("caption").placeholder = t === "TEXT"
+            ? "What's on your mind? A PR, a lesson, a question for the crew…"
+            : "Write a caption… Use #hashtags like #morningrun #FitJanta";
+        $("caption").dispatchEvent(new Event("input"));
+        updateState();
+    }
+    $("typeTabs").addEventListener("click", e => { const b = e.target.closest("[data-type]"); if (b) setType(b.dataset.type); });
+
+    // ---- Photo ----
     $("photo").addEventListener("change", async () => {
         const file = $("photo").files[0];
         if (!file) return;
         try {
             photoBlob = await FJ.compressImage(file);
-            const url = URL.createObjectURL(photoBlob);
-            $("preview").src = url;
+            $("preview").src = URL.createObjectURL(photoBlob);
             $("preview").classList.remove("d-none");
             $("changeBtn").classList.remove("d-none");
             FJ.haptic();
-            updateState();
         } catch (e) {
             photoBlob = null;
             FJ.toast(e.message, "error");
         }
+        updateState();
     });
 
+    // ---- Video ----
+    $("video").addEventListener("change", async () => {
+        const file = $("video").files[0];
+        if (!file) return;
+        videoFile = null; videoCover = null;
+        if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+            FJ.toast(`That video is ${(file.size / 1048576).toFixed(0)} MB. Trim it to under a minute (max ${MAX_VIDEO_MB} MB).`, "error");
+            updateState();
+            return;
+        }
+        try {
+            const cover = await FJ.videoCover(file);
+            if (cover.duration > MAX_VIDEO_SECONDS) {
+                FJ.toast("Videos can be up to 60 seconds. Trim it in your gallery first.", "error");
+                updateState();
+                return;
+            }
+            videoCover = cover.blob;
+        } catch (e) {
+            // The browser can't read this format (e.g. some iPhone HEVC files on Android); upload without a cover
+            videoCover = null;
+        }
+        videoFile = file;
+        const v = $("vpreview");
+        v.src = URL.createObjectURL(file);
+        v.classList.remove("d-none");
+        $("vchangeBtn").classList.remove("d-none");
+        v.play().catch(() => {});
+        FJ.haptic();
+        updateState();
+    });
+
+    // ---- Text card colours ----
+    const DOT_BG = ["#1D1B17", "#D4AF37", "#B23A48", "#2E6B4A", "#3F5A6B", "#4A3A6E"];
+    $("styleDots").innerHTML = DOT_BG.map((c, i) => `<button type="button" data-style="${i}" class="${i === 0 ? "active" : ""}" style="background:${c}" aria-label="Colour ${i + 1}"></button>`).join("");
+    $("styleDots").addEventListener("click", e => {
+        const b = e.target.closest("[data-style]");
+        if (!b) return;
+        textStyle = Number(b.dataset.style);
+        document.querySelectorAll("#styleDots button").forEach(x => x.classList.toggle("active", x === b));
+        $("textPreview").className = `text-post ts-${textStyle}`;
+    });
+
+    // ---- Caption ----
     $("tags").addEventListener("click", e => {
         const b = e.target.closest("[data-tag]");
         if (!b) return;
@@ -114,35 +203,51 @@
         const v = $("caption").value;
         $("count").textContent = v.length;
         const box = $("captionPreviewBox");
-        box.classList.toggle("d-none", !v.includes("#"));
+        box.classList.toggle("d-none", type === "TEXT" || !v.includes("#"));
         $("captionPreview").innerHTML = FJ.formatCaption(v);
-        // Auto-grow textarea
+        if (type === "TEXT") {
+            $("textPreview").innerHTML = v.trim() ? FJ.formatCaption(v) : "Your words, on a card.";
+            $("textPreview").classList.toggle("small-text", v.length > 160);
+        }
         $("caption").style.height = "auto";
         $("caption").style.height = Math.max(110, $("caption").scrollHeight) + "px";
+        updateState();
     });
 
+    function ready() {
+        if (type === "PHOTO") return !!photoBlob;
+        if (type === "VIDEO") return !!videoFile;
+        return $("caption").value.trim().length > 0;
+    }
+
     function updateState() {
-        $("shareBtn").disabled = !photoBlob;
-        $("shareTop").disabled = !photoBlob;
+        $("shareBtn").disabled = !ready();
+        $("shareTop").disabled = !ready();
     }
 
     async function share() {
-        if (!photoBlob) {
-            FJ.toast("Add a photo first", "error");
+        if (!ready()) {
+            FJ.toast(type === "TEXT" ? "Write something first" : type === "VIDEO" ? "Add a video first" : "Add a photo first", "error");
             return;
         }
         const form = new FormData();
         form.append("userId", me.id);
+        form.append("type", type);
         form.append("caption", $("caption").value.trim());
-        form.append("image", photoBlob, "photo.jpg");
+        if (type === "PHOTO") form.append("image", photoBlob, "photo.jpg");
+        if (type === "VIDEO") {
+            form.append("video", videoFile, videoFile.name || "video.mp4");
+            if (videoCover) form.append("image", videoCover, "cover.jpg");
+        }
+        if (type === "TEXT") form.append("textStyle", textStyle);
 
         const btn = $("shareBtn");
-        FJ.setLoading(btn, true, "Sharing");
+        FJ.setLoading(btn, true, type === "VIDEO" ? "Uploading video" : "Sharing");
         $("shareTop").disabled = true;
         $("uploadProgress").classList.remove("d-none");
         try {
             const post = await FJ.api("/api/posts", { method: "POST", form });
-            FJ.celebrate("Posted!", "Your crew can see it now 📸");
+            FJ.celebrate("Posted!", type === "TEXT" ? "Your crew can read it now ✍️" : type === "VIDEO" ? "Your clip is live 🎬" : "Your crew can see it now 📸");
             setTimeout(() => window.location.href = "feed.html#post-" + post.id, 1300);
         } catch (e) {
             FJ.toast(e.message, "error");
@@ -154,6 +259,9 @@
 
     $("shareBtn").addEventListener("click", share);
     $("shareTop").addEventListener("click", share);
+
+    const start = (new URLSearchParams(location.search).get("type") || "PHOTO").toUpperCase();
+    setType(["PHOTO", "VIDEO", "TEXT"].includes(start) ? start : "PHOTO");
 </script>
 </body>
 </html>

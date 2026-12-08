@@ -12,5 +12,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    // Active members only: deactivated accounts are hidden from rankings, the map and suggestions
+    @org.springframework.data.jpa.repository.Query(
+            "select u from User u where u.deactivated is null or u.deactivated = false order by u.xp desc")
     List<User> findAllByOrderByXpDesc();
+
+    @org.springframework.data.jpa.repository.Query("select u.id from User u where u.deactivated = true")
+    List<Long> deactivatedIds();
 }

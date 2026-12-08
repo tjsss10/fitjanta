@@ -47,10 +47,11 @@ public class ChallengeController {
                 .filter(cc -> !cc.isRevoked()).map(ChallengeCompletion::getChallengeId).toList();
     }
 
-    // Save a challenge
+    // Challenges are created by FitJanta only (seeded on start-up). Letting the app create
+    // them would let anyone invent a 0-minute challenge worth huge XP and "complete" it.
     @PostMapping
-    public Challenge saveChallenge(@RequestBody Challenge challenge) {
-        return challengeRepository.save(challenge);
+    public ResponseEntity<?> saveChallenge(@RequestBody Challenge challenge) {
+        return ResponseEntity.status(403).body(Map.of("message", "Challenges are set by FitJanta."));
     }
 
     // Complete a challenge (only once per user)

@@ -218,6 +218,83 @@ public class NutritionAiService {
         f("Honey", "tbsp", 21, 64, 0, 17, 0, 0, "sweet", "honey", "shahad");
         f("Sugar", "tsp", 4, 16, 0, 4, 0, 0, "sweet", "sugar", "cheeni");
 
+
+        // ---- Gym & contest-prep staples (added Dec 2026) ----
+        f("Cream of Rice", "bowl", 40, 150, 2.5, 33, 0.3, 0.3, "grain", "cream of rice", "rice cream");
+        f("Rice Flakes Porridge", "bowl", 40, 145, 3, 31, 0.6, 1, "grain", "rice porridge", "ganji", "kanji");
+        f("Overnight Oats", "jar", 250, 330, 18, 45, 8, 6, "whole", "overnight oats");
+        f("Protein Oats", "bowl", 250, 330, 30, 40, 6, 5, "protein", "protein oats", "proats");
+        f("Egg White Omelette", "serving", 150, 85, 17, 1.5, 0.5, 0, "protein", "egg white omelette", "egg white omelet", "egg white bhurji");
+        f("Chicken Thigh", "serving", 100, 209, 26, 0, 10.9, 0, "protein", "chicken thigh", "chicken leg", "boneless thigh");
+        f("Chicken Keema", "bowl", 150, 270, 30, 5, 14, 1, "protein", "chicken keema", "chicken mince", "keema");
+        f("Turkey Breast", "serving", 100, 135, 30, 0, 1, 0, "protein", "turkey", "turkey breast");
+        f("Basa Fish", "serving", 100, 90, 18, 0, 2, 0, "protein", "basa", "basa fish", "tilapia", "white fish");
+        f("Rohu Fish", "serving", 100, 97, 17, 0, 1.4, 0, "protein", "rohu", "rohu fish", "katla", "surmai");
+        f("Pomfret", "serving", 100, 96, 18, 0, 2.2, 0, "protein", "pomfret", "paplet");
+        f("Low-fat Paneer", "serving", 100, 200, 25, 4, 9, 0, "protein", "low fat paneer", "lowfat paneer", "skimmed paneer");
+        f("Skyr / High-protein Curd", "cup", 200, 130, 20, 8, 0.5, 0, "protein", "high protein curd", "skyr", "protein curd", "protein yogurt");
+        f("Cottage Cheese (low-fat)", "cup", 200, 160, 24, 8, 4, 0, "protein", "low fat cottage cheese", "lowfat cottage cheese");
+        f("Casein Protein", "scoop", 33, 120, 24, 3, 1, 1, "protein", "casein");
+        f("Plant Protein", "scoop", 33, 125, 22, 4, 2.5, 1, "protein", "plant protein", "pea protein", "vegan protein");
+        f("Tempeh", "serving", 100, 192, 20, 7.6, 10.8, 3, "protein", "tempeh");
+        f("Seitan", "serving", 100, 120, 24, 4, 2, 0.6, "protein", "seitan");
+        f("Edamame", "bowl", 100, 121, 12, 9, 5, 5, "protein", "edamame");
+        f("Besan Chilla", "piece", 80, 160, 7, 18, 6, 3, "protein", "besan cheela", "gram flour chilla");
+        f("Sattu Drink", "glass", 300, 180, 10, 30, 2.5, 6, "protein", "sattu", "sattu drink", "sattu sharbat");
+        f("Moong Dal (cooked)", "bowl", 150, 160, 11, 26, 0.8, 7, "protein", "yellow moong dal", "moong dal khichdi");
+        f("Black Chana", "bowl", 150, 220, 12, 36, 3, 10, "protein", "kala chana", "black chana", "black chickpeas");
+        f("Lobia", "bowl", 150, 180, 12, 30, 1, 8, "protein", "lobia", "black eyed beans", "chawli");
+        f("Peanut Chikki", "piece", 25, 120, 3, 14, 6, 1, "sweet", "chikki", "peanut chikki");
+        f("Rice Cake with Honey", "piece", 30, 90, 0.8, 22, 0.3, 0.4, "grain", "rice cake honey");
+        f("Jaggery", "piece", 10, 38, 0, 9.8, 0, 0, "sweet", "jaggery", "gur", "gud");
+        f("Bagel", "piece", 100, 270, 10, 53, 1.6, 2.3, "grain", "bagel");
+        f("Whole Wheat Pasta", "plate", 200, 300, 12, 58, 2, 7, "whole", "whole wheat pasta", "wholewheat pasta");
+        f("Millet Roti", "piece", 50, 130, 3.5, 24, 2, 3, "whole", "jowar roti", "bajra roti", "ragi roti", "bhakri", "millet roti");
+        f("Ragi Malt", "glass", 250, 150, 5, 28, 2, 3, "whole", "ragi malt", "ragi java", "ragi porridge");
+        f("Daliya Upma", "bowl", 200, 230, 7, 42, 4, 7, "whole", "daliya upma", "broken wheat upma");
+        f("Vermicelli Upma", "bowl", 200, 260, 6, 44, 6, 2, "grain", "semiya", "seviyan", "vermicelli");
+        f("Idli Sambar", "plate", 250, 260, 9, 45, 4, 6, "whole", "idli sambar");
+        f("Pesarattu", "piece", 100, 160, 9, 22, 4, 4, "protein", "pesarattu", "moong dosa");
+        f("Egg Fried Rice", "plate", 250, 430, 14, 60, 15, 2, "grain", "egg fried rice");
+        f("Chicken Fried Rice", "plate", 250, 470, 22, 58, 16, 2, "grain", "chicken fried rice");
+        f("Chicken Rice Bowl", "bowl", 350, 520, 40, 60, 11, 3, "protein", "chicken rice bowl", "chicken and rice", "chicken rice");
+        f("Paneer Rice Bowl", "bowl", 350, 560, 25, 62, 22, 4, "dairy", "paneer rice bowl");
+        f("Rajma Chawal", "plate", 350, 430, 15, 75, 7, 11, "protein", "rajma chawal", "rajma rice");
+        f("Chole Chawal", "plate", 350, 460, 15, 78, 10, 12, "protein", "chole chawal", "chole rice");
+        f("Dal Chawal", "plate", 300, 380, 13, 68, 5, 7, "protein", "dal chawal", "dal rice");
+        f("Curd Rice", "bowl", 250, 300, 8, 48, 8, 1, "dairy", "curd rice", "dahi chawal", "thayir sadam");
+        f("Mutton Biryani", "plate", 250, 520, 22, 52, 25, 2, "grain", "mutton biryani");
+        f("Egg Biryani", "plate", 250, 450, 16, 56, 17, 2, "grain", "egg biryani");
+        f("Fish Tikka", "plate", 150, 220, 30, 4, 9, 1, "protein", "fish tikka");
+        f("Chicken Seekh Kebab", "piece", 50, 110, 9, 2, 7, 0, "protein", "seekh kebab", "chicken seekh", "kebab");
+        f("Chicken Soup", "bowl", 250, 110, 12, 8, 3, 1, "protein", "chicken soup", "chicken clear soup");
+        f("Veg Soup", "bowl", 250, 80, 2.5, 12, 2.5, 3, "veg", "veg soup", "tomato soup", "soup");
+        f("Mushrooms", "bowl", 100, 30, 3, 4, 0.5, 1.5, "veg", "mushroom", "mushrooms");
+        f("Cauliflower Rice", "bowl", 150, 40, 3, 8, 0.4, 3, "veg", "cauliflower rice", "cauli rice");
+        f("Cabbage", "bowl", 100, 25, 1.3, 6, 0.1, 2.5, "veg", "cabbage", "patta gobi");
+        f("Green Peas", "bowl", 100, 81, 5.4, 14, 0.4, 5, "veg", "peas", "matar", "green peas");
+        f("Carrot", "piece", 70, 29, 0.6, 7, 0.2, 2, "veg", "carrot", "gajar");
+        f("Beetroot", "piece", 80, 35, 1.3, 8, 0.1, 2.3, "veg", "beetroot", "beet", "chukandar");
+        f("Kiwi", "piece", 75, 45, 0.8, 11, 0.4, 2.3, "fruit", "kiwi");
+        f("Berries", "bowl", 100, 50, 0.8, 12, 0.3, 3, "fruit", "berries", "blueberries", "strawberries");
+        f("Guava", "piece", 100, 68, 2.6, 14, 1, 5.4, "fruit", "guava", "amrood", "peru");
+        f("Pineapple", "bowl", 150, 75, 0.8, 20, 0.2, 2, "fruit", "pineapple", "ananas");
+        f("Chia Seeds", "tbsp", 12, 58, 2, 5, 3.7, 4, "whole", "chia", "chia seeds");
+        f("Flax Seeds", "tbsp", 10, 53, 1.8, 2.9, 4.2, 2.7, "whole", "flax", "flaxseed", "flax seeds", "alsi");
+        f("Pumpkin Seeds", "tbsp", 10, 56, 3, 1, 4.9, 0.6, "protein", "pumpkin seeds");
+        f("Olive Oil", "tbsp", 14, 120, 0, 0, 14, 0, "processed", "olive oil", "oil", "cooking oil");
+        f("Cheese Slice", "slice", 20, 60, 3.5, 1, 4.8, 0, "dairy", "cheese", "cheese slice");
+        f("Electrolyte Drink", "bottle", 500, 60, 0, 15, 0, 0, "drink", "electrolyte", "electrolytes", "ors", "electral");
+        f("Sports Drink", "bottle", 500, 130, 0, 32, 0, 0, "sweet", "gatorade", "sports drink", "glucon d", "glucose");
+        f("Pre-workout", "scoop", 10, 5, 0, 1, 0, 0, "drink", "pre workout", "preworkout", "pre-workout");
+        f("Cyclic Dextrin / Carb Powder", "scoop", 30, 115, 0, 29, 0, 0, "grain", "cyclic dextrin", "maltodextrin", "carb powder", "highly branched cyclic dextrin");
+        f("Rice Krispies Treat", "piece", 22, 90, 0.7, 17, 2.4, 0, "sweet", "rice krispies", "rice krispie");
+        f("Gummy Candy", "serving", 30, 100, 2, 23, 0, 0, "sweet", "gummies", "gummy bears", "haribo");
+        f("Peanut Butter Sandwich", "piece", 90, 330, 12, 32, 17, 4, "protein", "peanut butter sandwich", "pb sandwich");
+        f("Egg Sandwich", "piece", 150, 300, 15, 30, 13, 2, "protein", "egg sandwich");
+        f("Chicken Sandwich", "piece", 180, 360, 28, 34, 12, 3, "protein", "chicken sandwich");
+        f("Paneer Wrap", "piece", 200, 430, 19, 42, 20, 4, "dairy", "paneer wrap", "paneer roll", "paneer kathi roll");
+
         // Build the alias index, longest alias first, so "aloo paratha"
         // wins over "paratha" and "chicken biryani" wins over "chicken".
         for (FoodInfo food : foods) {
@@ -231,6 +308,11 @@ public class NutritionAiService {
 
     public int databaseSize() {
         return foods.size();
+    }
+
+    /** A food by its exact display name, e.g. food("Grilled Chicken"). */
+    public Optional<FoodInfo> food(String name) {
+        return foods.stream().filter(f -> f.name().equalsIgnoreCase(name)).findFirst();
     }
 
     // ------------------------------------------------------------------

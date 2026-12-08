@@ -31,6 +31,10 @@ public class Media {
 
     private long sizeBytes;
 
+    // Videos are split into 1 MB pieces (media_chunks), because the cloud database
+    // limits how big one row can be. null/0 = the whole file is in "data".
+    private Integer chunkCount;
+
     private LocalDateTime createdAt;
 
     @PrePersist
@@ -53,6 +57,11 @@ public class Media {
     public void setData(byte[] data) { this.data = data; this.sizeBytes = data == null ? 0 : data.length; }
 
     public long getSizeBytes() { return sizeBytes; }
+    public void setSizeBytes(long sizeBytes) { this.sizeBytes = sizeBytes; }
+
+    public int getChunkCount() { return chunkCount == null ? 0 : chunkCount; }
+    public void setChunkCount(Integer chunkCount) { this.chunkCount = chunkCount; }
+    public boolean isChunked() { return chunkCount != null && chunkCount > 0; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

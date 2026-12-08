@@ -4,7 +4,8 @@
 
    Header: avatar · posts / followers / following
    Highlights: level, streak, rank, verified workouts, distance
-   Tabs: Posts grid · Workouts (with proof) · Meals (Food AI) · Saved (you only)
+   Tabs: Posts grid · Workouts (with proof) · Badges (verified achievements)
+         · Meals (Food AI) · Saved (you only)
    ===================================================================== */
 const FJ_PROFILE = (() => {
     const esc = s => FJ.esc(s);
@@ -22,6 +23,9 @@ const FJ_PROFILE = (() => {
                 <h5 class="offcanvas-title fw-800 w-100 text-center" id="memberTitle">Followers</h5></div>
             <div class="offcanvas-body pt-0" id="memberList"></div>
         </div>`);
+        // Stop a playing video when the post viewer closes
+        document.getElementById("pvModal").addEventListener("hidden.bs.modal", () =>
+            document.querySelectorAll("#pvBody video").forEach(v => v.pause()));
     }
 
     // ---------------- Rendering ----------------
@@ -67,6 +71,7 @@ const FJ_PROFILE = (() => {
         <nav class="ig-tabs" role="tablist">
             ${tabBtn("posts", "bi-grid-3x3", "Posts")}
             ${tabBtn("workouts", "bi-patch-check", "Workouts")}
+            ${tabBtn("badges", "bi-award", "Badges")}
             ${tabBtn("meals", "bi-egg-fried", "Meals")}
             ${self ? tabBtn("saved", "bi-bookmark", "Saved") : ""}
         </nav>
@@ -80,7 +85,7 @@ const FJ_PROFILE = (() => {
         if (!posts.length) return emptyHtml;
         return `<div class="ig-grid">${posts.map(p => `
             <button class="tile" data-view-post="${p.id}" aria-label="Open post">
-                <img src="${esc(p.imageUrl)}" alt="" loading="lazy">
+                ${FJ.postTile(p)}
                 <span class="ov"><span><i class="bi bi-heart-fill me-1"></i>${p.likeCount}</span><span><i class="bi bi-chat-fill me-1"></i>${p.commentCount}</span></span>
             </button>`).join("")}</div>`;
     }
@@ -133,8 +138,29 @@ const FJ_PROFILE = (() => {
                 state.self ? `<a href="new-post.html" class="btn btn-grad btn-sm mt-2 px-3"><i class="bi bi-camera-fill me-1"></i>New post</a>` : "")) : loader();
         } else if (t === "workouts") pane.innerHTML = workoutsPane();
         else if (t === "meals") pane.innerHTML = mealsPane();
+        else if (t === "badges") pane.innerHTML = badgesPane();
         else if (t === "saved") pane.innerHTML = state.saved ? grid(state.saved, empty("bi-bookmark", "Nothing saved", "Tap the bookmark on any post to save it here. Only you can see saved posts.")) : loader();
         document.querySelectorAll(".ig-tabs [data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+    }
+
+    // Achievements: worked out on the server from verified data only
+    function badgesPane() {
+        const b = state.badges;
+        if (!b) return loader();
+        return `<div class="ach-summary">
+                <span class="room-ico" style="width:46px;height:46px;flex-basis:46px;font-size:1.2rem"><i class="bi bi-award-fill"></i></span>
+                <div><div class="fw-800">${b.earned} of ${b.total} badges</div>
+                <div class="small text-muted"><i class="bi bi-shield-check text-gold me-1"></i>Earned only from verified workouts, proven challenges and real data. Can't be claimed by hand.</div></div>
+            </div>
+            <div class="ach-grid">${b.achievements.map(a => `
+                <div class="ach ${a.earned ? "earned " + a.tier : ""}">
+                    ${a.earned ? `<i class="bi bi-patch-check-fill ach-check" title="Verified"></i>` : ""}
+                    <span class="ach-ico"><i class="bi ${a.icon}"></i></span>
+                    <div class="ach-title">${esc(a.title)}</div>
+                    <div class="ach-desc">${esc(a.description)}</div>
+                    ${a.earned ? "" : `<div class="ach-bar"><i style="width:${Math.round(100 * a.progress / a.goal)}%"></i></div><div class="small text-muted mt-1" style="font-size:.68rem">${a.progress} / ${a.goal}</div>`}
+                    ${state.self || a.earned ? `<div class="ach-proof">${esc(a.proof)}</div>` : ""}
+                </div>`).join("")}</div>`;
     }
 
     const loader = () => `<div class="text-center py-4"><span class="plate-spinner"></span></div>`;
@@ -147,6 +173,7 @@ const FJ_PROFILE = (() => {
             if (tab === "workouts" && !state.acts) state.acts = await FJ.api(`/api/activities/user/${id}`);
             if (tab === "meals" && !state.meals) state.meals = await FJ.api(`/api/social/${id}/meals?viewerId=${me.id}`);
             if (tab === "saved" && !state.saved) state.saved = await FJ.api(`/api/posts/saved/${id}`);
+            if (tab === "badges" && !state.badges) state.badges = await FJ.api(`/api/users/${id}/achievements`);
         } catch (e) { FJ.toast(e.message, "error"); }
         if (state.tab === tab) renderPane();
     }
@@ -228,15 +255,20 @@ const FJ_PROFILE = (() => {
                     <div class="small text-muted">${FJ.timeAgo(p.createdAt)}</div></div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <img class="pv-img" src="${esc(p.imageUrl)}" alt="Post photo" data-pv-dbl="${p.id}">
+            <div class="pv-media" data-pv-dbl="${p.id}">${p.type === "VIDEO"
+                ? `<video src="${esc(p.videoUrl)}" ${p.imageUrl ? `poster="${esc(p.imageUrl)}"` : ""} playsinline controls autoplay loop></video>`
+                : p.type === "TEXT" ? `<div class="text-post ts-${p.textStyle || 0} ${(p.caption || "").length > 160 ? "small-text" : ""}">${FJ.formatCaption(p.caption)}</div>`
+                : `<img class="pv-img" src="${esc(p.imageUrl)}" alt="Post photo">`}</div>
             <div class="pv-actions">
                 <button class="pa-btn like-btn ${p.likedByMe ? "liked" : ""}" data-pv-like data-sound="none" aria-label="Like"><i class="bi ${p.likedByMe ? "bi-heart-fill" : "bi-heart"}"></i></button>
                 <a class="pa-btn" href="feed.html#post-${p.id}" aria-label="Comments"><i class="bi bi-chat"></i></a>
                 <button class="pa-btn ms-auto save-btn ${p.savedByMe ? "saved" : ""}" data-pv-save data-sound="none" aria-label="Save"><i class="bi ${p.savedByMe ? "bi-bookmark-fill" : "bi-bookmark"}"></i></button>
+                ${p.userId === state.me.id ? `<button class="pa-btn" data-pv-edit aria-label="Edit"><i class="bi bi-pencil"></i></button>
+                <button class="pa-btn text-danger" data-pv-delete aria-label="Delete post"><i class="bi bi-trash3"></i></button>` : ""}
             </div>
             <div class="px-3 pb-3 small">
                 <div class="fw-bold">${FJ.fmt(p.likeCount)} like${p.likeCount === 1 ? "" : "s"}</div>
-                ${p.caption ? `<div class="mt-1"><b class="me-1">${esc(p.userName.split(" ")[0])}</b>${FJ.formatCaption(p.caption)}</div>` : ""}
+                ${p.caption && p.type !== "TEXT" ? `<div class="mt-1"><b class="me-1">${esc(p.userName.split(" ")[0])}</b>${FJ.formatCaption(p.caption)}${p.editedAt ? ` <span class="edited-tag">· edited</span>` : ""}</div>` : ""}
                 ${p.commentCount ? `<a href="feed.html#post-${p.id}" class="text-muted text-decoration-none d-block mt-1">View all ${p.commentCount} comments</a>` : ""}
             </div>`;
         };
@@ -244,6 +276,31 @@ const FJ_PROFILE = (() => {
         bootstrap.Modal.getOrCreateInstance(document.getElementById("pvModal")).show();
 
         body.onclick = async e => {
+            if (e.target.closest("[data-pv-edit]")) {
+                const max = p.type === "TEXT" ? 500 : 2200;
+                const text = prompt(p.type === "TEXT" ? "Edit your post (max 500 characters)" : "Edit caption (max 2200 characters)", p.caption || "");
+                if (text === null) return;
+                try {
+                    const updated = await FJ.api(`/api/posts/${p.id}`, { method: "PUT", body: { userId: state.me.id, caption: text.slice(0, max) } });
+                    Object.assign(p, updated);
+                    FJ.toast("Post updated", "success");
+                    draw(); refreshGrids();
+                } catch (err) { FJ.toast(err.message, "error"); }
+                return;
+            }
+            if (e.target.closest("[data-pv-delete]")) {
+                if (!confirm("Delete this post? This can't be undone.")) return;
+                try {
+                    await FJ.api(`/api/posts/${p.id}?userId=${state.me.id}`, { method: "DELETE" });
+                    state.posts = (state.posts || []).filter(x => x.id !== p.id);
+                    if (state.saved) state.saved = state.saved.filter(x => x.id !== p.id);
+                    state.counts.posts = Math.max(0, (state.counts.posts || 1) - 1);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById("pvModal")).hide();
+                    FJ.toast("Post deleted", "success");
+                    refreshGrids();
+                } catch (err) { FJ.toast(err.message, "error"); }
+                return;
+            }
             if (e.target.closest("[data-pv-like]")) {
                 const r = await FJ.api(`/api/posts/${p.id}/like`, { method: "POST", body: { userId: state.me.id } }).catch(err => FJ.toast(err.message, "error"));
                 if (!r) return;

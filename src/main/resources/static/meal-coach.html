@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Meal Coach · FitJanta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/fitjanta.css" rel="stylesheet">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FitJanta">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#08080A">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<div class="chat-shell">
+    <header class="chat-head">
+        <a href="food.html" class="icon-btn" aria-label="Back"><i class="bi bi-arrow-left"></i></a>
+        <span class="room-ico" style="width:40px;height:40px;flex-basis:40px;font-size:1.1rem;border-radius:12px"><i class="bi bi-stars"></i></span>
+        <div class="flex-grow-1 min-w-0">
+            <div class="fw-800">Meal Coach</div>
+            <div class="small text-muted" id="coachSub">Pre &amp; post-workout meals, made for you</div>
+        </div>
+        <div class="dropdown">
+            <button class="icon-btn" data-bs-toggle="dropdown" aria-label="Options"><i class="bi bi-three-dots-vertical"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><h6 class="dropdown-header">I eat</h6></li>
+                <li><button class="dropdown-item" data-diet="NONVEG">Non-veg</button></li>
+                <li><button class="dropdown-item" data-diet="EGG">Veg + eggs</button></li>
+                <li><button class="dropdown-item" data-diet="VEG">Vegetarian</button></li>
+                <li><button class="dropdown-item" data-diet="VEGAN">Vegan</button></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><button class="dropdown-item text-danger" id="clearBtn"><i class="bi bi-trash3 me-2"></i>Clear chat</button></li>
+            </ul>
+        </div>
+    </header>
+
+    <div class="chat-body" id="chat"></div>
+
+    <div class="quick-asks" id="quick"></div>
+    <form class="chat-composer" id="composer" autocomplete="off">
+        <textarea class="form-control" id="text" rows="1" maxlength="500" placeholder="e.g. Leg day in 90 min, I'm vegetarian" enterkeyhint="send"></textarea>
+        <button class="btn btn-grad send" id="send" aria-label="Ask" disabled><i class="bi bi-send-fill"></i></button>
+    </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/fitjanta.js"></script>
+<script>
+    let me = FJ.requireUser();
+    const $ = id => document.getElementById(id);
+    let diet = me.dietType || null;
+    const DIET_LABEL = { NONVEG: "Non-veg", EGG: "Veg + eggs", VEG: "Vegetarian", VEGAN: "Vegan" };
+
+    const START = ["Pre-workout in 2 hours", "Gym in 45 min", "Only 20 min left", "Post-workout meal",
+        "How much protein do I need?", "Should I take caffeine?", "High protein snack ideas", "Creatine?"];
+
+    function quick(list) {
+        $("quick").innerHTML = list.map(q => `<button type="button" class="chip" data-ask="${FJ.esc(q)}">${FJ.esc(q)}</button>`).join("");
+    }
+
+    function you(text) {
+        return `<div class="msg me"><div class="min-w-0"><div class="bubble">${FJ.esc(text)}</div></div></div>`;
+    }
+
+    function answer(r) {
+        const meals = (r.meals || []).map(m => `
+            <div class="meal-idea">
+                <div class="mi-head"><span>${FJ.esc(m.title)}</span><span class="text-gold">${FJ.fmt(m.kcal)} kcal</span></div>
+                <ul>${m.items.map(i => `<li>${fmtQty(i)} ${FJ.esc(i.food)} <span class="text-faint">(${i.grams} g)</span></li>`).join("")}</ul>
+                <div class="mi-macros"><span><b>P</b> ${m.protein} g</span><span><b>C</b> ${m.carbs} g</span><span><b>F</b> ${m.fat} g</span>
+                    <span class="ms-auto">${{ NONVEG: "🍗 Non-veg", EGG: "🥚 Egg", VEG: "🥛 Veg", VEGAN: "🌱 Vegan" }[m.diet] || ""}</span></div>
+                <div class="mi-why">${FJ.esc(m.why)}</div>
+                <button class="btn btn-link btn-sm p-0 mt-1 text-gold text-decoration-none" data-log="${encodeURIComponent(m.items.map(i => `${i.grams}g ${i.logAs || i.food}`).join(", "))}"><i class="bi bi-plus-circle me-1"></i>Log this meal</button>
+            </div>`).join("");
+        const tips = (r.tips || []).length ? `<ul class="coach-tips">${r.tips.map(t => `<li>${FJ.esc(t)}</li>`).join("")}</ul>` : "";
+        return `<div class="msg"><span class="room-ico" style="width:30px;height:30px;flex-basis:30px;font-size:.85rem;border-radius:10px"><i class="bi bi-stars"></i></span>
+            <div class="coach-answer"><div style="white-space:pre-wrap">${FJ.esc(r.text)}</div>${meals}${tips}
+            ${r.source === "ai" ? `<div class="small text-faint mt-2"><i class="bi bi-stars me-1"></i>Worded by AI · numbers calculated by FitJanta</div>` : ""}</div></div>`;
+    }
+
+    function fmtQty(i) {
+        const q = Number.isInteger(i.qty) ? i.qty : i.qty.toFixed(1).replace(/\.0$/, "");
+        return `${q} ${FJ.esc(i.unit)}${i.qty > 1 && !/s$/.test(i.unit) && i.unit !== "serving" ? "s" : ""}`;
+    }
+
+    function welcome() {
+        return answer({
+            text: `Hi ${me.name.split(" ")[0]}! I plan what to eat before and after training, with exact portions for your body weight and goal. ` +
+                `Tell me when you train and what you eat${diet ? ` (I'll keep it ${DIET_LABEL[diet].toLowerCase()})` : " (veg, eggs or non-veg)"}.`,
+            tips: ["Based on sports-nutrition research (ISSN & ACSM position stands). General guidance, not medical advice."]
+        });
+    }
+
+    function scrollDown() { $("chat").scrollTop = $("chat").scrollHeight; }
+
+    async function ask(text) {
+        text = text.trim();
+        if (!text) return;
+        $("chat").insertAdjacentHTML("beforeend", you(text));
+        $("chat").insertAdjacentHTML("beforeend", `<div class="msg" id="thinking"><div class="coach-answer"><span class="ai-thinking"><span></span><span></span><span></span></span></div></div>`);
+        scrollDown();
+        $("send").disabled = true;
+        try {
+            const r = await FJ.api("/api/coach/ask", { method: "POST", body: { userId: me.id, message: text, diet } });
+            $("thinking")?.remove();
+            $("chat").insertAdjacentHTML("beforeend", answer(r));
+            quick(r.suggestions && r.suggestions.length ? r.suggestions : START);
+            FJ.sound.play("tick");
+        } catch (e) {
+            $("thinking")?.remove();
+            FJ.toast(e.message, "error");
+        }
+        scrollDown();
+    }
+
+    async function loadHistory() {
+        $("chat").innerHTML = welcome();
+        try {
+            const list = await FJ.api(`/api/coach/history?userId=${me.id}`);
+            list.forEach(h => {
+                let r = null;
+                try { r = JSON.parse(h.reply); } catch (e) { /* skip */ }
+                if (!r) return;
+                $("chat").insertAdjacentHTML("beforeend", you(h.question) + answer(r));
+            });
+            const status = await FJ.api("/api/coach/status").catch(() => ({}));
+            if (status.ai) $("coachSub").innerHTML = `<i class="bi bi-stars text-gold me-1"></i>AI coach · your numbers, your goal`;
+        } catch (e) { /* first visit or offline */ }
+        scrollDown();
+    }
+
+    // ---- Events ----
+    const input = $("text");
+    input.addEventListener("input", () => {
+        $("send").disabled = !input.value.trim();
+        input.style.height = "auto";
+        input.style.height = Math.min(120, input.scrollHeight) + "px";
+    });
+    input.addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("composer").requestSubmit(); }
+    });
+    $("composer").addEventListener("submit", e => {
+        e.preventDefault();
+        const t = input.value;
+        input.value = ""; input.style.height = "auto";
+        ask(t);
+    });
+    $("quick").addEventListener("click", e => { const b = e.target.closest("[data-ask]"); if (b) ask(b.dataset.ask); });
+    $("chat").addEventListener("click", e => {
+        const l = e.target.closest("[data-log]");
+        if (l) location.href = "food.html?meal=" + l.dataset.log;
+    });
+    document.querySelectorAll("[data-diet]").forEach(b => b.addEventListener("click", () => {
+        diet = b.dataset.diet;
+        FJ.toast(`Got it: ${DIET_LABEL[diet]}. Your meal ideas will match.`, "success");
+        me.dietType = diet; FJ.setUser(me);
+    }));
+    $("clearBtn").addEventListener("click", async () => {
+        if (!confirm("Clear your chat with the coach?")) return;
+        try { await FJ.api(`/api/coach/history?userId=${me.id}`, { method: "DELETE" }); } catch (e) { /* ignore */ }
+        $("chat").innerHTML = welcome();
+        quick(START);
+    });
+
+    quick(START);
+    loadHistory();
+    const preset = new URLSearchParams(location.search).get("q");
+    if (preset) setTimeout(() => ask(preset), 400);
+</script>
+</body>
+</html>

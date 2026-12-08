@@ -6,7 +6,7 @@
     <title>Profile · FitJanta</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="css/fitjanta.css" rel="stylesheet">
@@ -80,6 +80,41 @@
             <button class="setting-row w-100 bg-transparent border-0 text-start" id="removePhoto" style="color:inherit"><span><i class="bi bi-person-x me-2 text-gold"></i>Remove profile photo</span></button>
             <button class="setting-row w-100 bg-transparent border-0 text-start text-danger" id="logoutBtn"><span><i class="bi bi-box-arrow-right me-2"></i>Log out</span></button>
         </section>
+
+        <div class="small-caps mt-4 mb-2">Account</div>
+        <section class="fj-card flat danger-zone">
+            <button class="setting-row w-100 bg-transparent border-0 text-start" data-account="deactivate">
+                <span><i class="bi bi-pause-circle me-2"></i>Deactivate account</span><i class="bi bi-chevron-right text-muted"></i></button>
+            <button class="setting-row w-100 bg-transparent border-0 text-start" data-account="delete">
+                <span><i class="bi bi-trash3 me-2"></i>Delete account permanently</span><i class="bi bi-chevron-right text-muted"></i></button>
+        </section>
+    </div>
+</div>
+
+
+<!-- Deactivate / delete account -->
+<div class="modal fade" id="accountModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="accountForm" style="background:var(--fj-bg-2);border:1px solid var(--fj-border-strong);border-radius:22px">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-800" id="accTitle">Deactivate account</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="small mb-3" id="accText"></div>
+                <label class="form-label small fw-semibold" for="accPassword">Your password</label>
+                <input type="password" class="form-control mb-3" id="accPassword" autocomplete="current-password" required>
+                <div id="accConfirmBox" class="d-none">
+                    <label class="form-label small fw-semibold" for="accConfirm">Type <b>DELETE</b> to confirm</label>
+                    <input class="form-control" id="accConfirm" autocomplete="off" autocapitalize="characters">
+                </div>
+                <div class="alert alert-danger small mt-3 mb-0 d-none" id="accError"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-danger px-4" id="accSubmit">Deactivate</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -221,7 +256,7 @@
         } catch (e) { FJ.toast(e.message, "error"); }
         const tab = (location.hash || "").replace("#", "");
         try {
-            await FJ_PROFILE.render($("igProfile"), me.id, { tab: ["posts", "workouts", "meals", "saved"].includes(tab) ? tab : "posts" });
+            await FJ_PROFILE.render($("igProfile"), me.id, { tab: ["posts", "workouts", "badges", "meals", "saved"].includes(tab) ? tab : "posts" });
         } catch (e) {
             $("igProfile").innerHTML = `<div class="alert alert-danger">${FJ.esc(e.message)}</div>`;
         }
@@ -308,6 +343,48 @@
 
     $("logoutBtn").addEventListener("click", () => {
         if (confirm("Log out of FitJanta?")) FJ.logout();
+    });
+
+    // ---- Deactivate / delete account ----
+    const accModal = new bootstrap.Modal($("accountModal"));
+    let accMode = "deactivate";
+    document.querySelectorAll("[data-account]").forEach(b => b.addEventListener("click", () => {
+        accMode = b.dataset.account;
+        const del = accMode === "delete";
+        $("accTitle").textContent = del ? "Delete account permanently" : "Deactivate account";
+        $("accText").innerHTML = del
+            ? `This deletes <b>everything</b>: your profile, posts, photos and videos, comments, likes, followers, workouts, meals, badges, territories and chat messages. <b>It can't be undone.</b>`
+            : `Your profile, posts and comments will be hidden from everyone and you'll be logged out. Nothing is deleted. <b>Log in again any time</b> to bring your account back.`;
+        $("accConfirmBox").classList.toggle("d-none", !del);
+        $("accSubmit").textContent = del ? "Delete forever" : "Deactivate";
+        $("accPassword").value = ""; $("accConfirm").value = "";
+        $("accError").classList.add("d-none");
+        bootstrap.Offcanvas.getInstance($("planSheet"))?.hide();
+        accModal.show();
+    }));
+    $("accountModal").addEventListener("shown.bs.modal", () => $("accPassword").focus());
+    $("accountForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const del = accMode === "delete";
+        if (del && $("accConfirm").value.trim() !== "DELETE") {
+            $("accError").textContent = "Type DELETE in capital letters to confirm.";
+            $("accError").classList.remove("d-none");
+            return;
+        }
+        const btn = $("accSubmit");
+        FJ.setLoading(btn, true, del ? "Deleting" : "Deactivating");
+        try {
+            const r = del
+                ? await FJ.api(`/api/users/${me.id}`, { method: "DELETE", body: { password: $("accPassword").value, confirm: "DELETE" } })
+                : await FJ.api(`/api/users/${me.id}/deactivate`, { method: "POST", body: { password: $("accPassword").value } });
+            accModal.hide();
+            FJ.toast(r.message, "success");
+            setTimeout(() => FJ.logout(), 1800);
+        } catch (err) {
+            $("accError").textContent = err.message;
+            $("accError").classList.remove("d-none");
+            FJ.setLoading(btn, false);
+        }
     });
 
     load();

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Room · FitJanta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/fitjanta.css" rel="stylesheet">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FitJanta">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#08080A">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" href="img/logo-mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+
+<div class="chat-shell">
+    <header class="chat-head">
+        <a href="rooms.html" class="icon-btn" aria-label="Back"><i class="bi bi-arrow-left"></i></a>
+        <span class="room-ico" id="roomIco" style="width:40px;height:40px;flex-basis:40px;font-size:1.1rem;border-radius:12px"><i class="bi bi-chat"></i></span>
+        <div class="flex-grow-1 min-w-0">
+            <div class="fw-800 text-truncate" id="roomName">Room</div>
+            <div class="small text-muted" id="roomSub">Loading…</div>
+        </div>
+        <div class="dropdown">
+            <button class="icon-btn" data-bs-toggle="dropdown" aria-label="Room options"><i class="bi bi-three-dots-vertical"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><button class="dropdown-item" id="membersBtn"><i class="bi bi-people me-2"></i>Members</button></li>
+                <li><button class="dropdown-item text-danger" id="leaveBtn"><i class="bi bi-box-arrow-left me-2"></i>Leave room</button></li>
+            </ul>
+        </div>
+    </header>
+
+    <div class="chat-body" id="chat">
+        <div class="text-center py-4"><span class="plate-spinner"></span></div>
+    </div>
+
+    <form class="chat-composer" id="composer" autocomplete="off">
+        <textarea class="form-control" id="text" rows="1" maxlength="1000" placeholder="Message the room…" enterkeyhint="send"></textarea>
+        <button class="btn btn-grad send" id="send" aria-label="Send" disabled><i class="bi bi-send-fill"></i></button>
+    </form>
+</div>
+
+<div class="offcanvas offcanvas-bottom sheet" tabindex="-1" id="memberSheet" style="height:70vh">
+    <div class="sheet-handle"></div>
+    <div class="offcanvas-header py-2"><h5 class="offcanvas-title fw-800 w-100 text-center">Members</h5></div>
+    <div class="offcanvas-body pt-0" id="memberList"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/fitjanta.js"></script>
+<script>
+    const me = FJ.requireUser();
+    const $ = id => document.getElementById(id);
+    const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
+    let room = null, newest = 0, oldest = null, canMod = false, polling = null, loadingOld = false, noOlder = false;
+
+    function dayLabel(d) {
+        const x = new Date(d), today = new Date();
+        const y = new Date(); y.setDate(today.getDate() - 1);
+        if (x.toDateString() === today.toDateString()) return "Today";
+        if (x.toDateString() === y.toDateString()) return "Yesterday";
+        return x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    }
+
+    function bubble(m) {
+        const mine = m.userId === me.id;
+        const time = new Date(m.createdAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+        const canDelete = mine || canMod;
+        return `<div class="msg ${mine ? "me" : ""}" id="m-${m.id}" data-day="${new Date(m.createdAt).toDateString()}">
+            ${mine ? "" : `<a href="${FJ.profileHref(m.userId)}">${FJ.avatar(m.userName, 30, false, m.userAvatar)}</a>`}
+            <div class="min-w-0">
+                ${mine ? "" : `<div class="who">${FJ.esc(m.userName.split(" ")[0])}${m.mod ? `<span class="mod-tag">MOD</span>` : ""} <span class="text-faint fw-normal">Lv ${m.userLevel}</span></div>`}
+                <div class="bubble">${FJ.formatCaption(m.text)}</div>
+                <div class="when">${time}${canDelete ? ` · <button class="btn btn-link p-0 text-faint" style="font-size:.64rem" data-del="${m.id}">Delete</button>` : ""}</div>
+            </div>
+        </div>`;
+    }
+
+    function withDays(list, prevDay) {
+        let last = prevDay, html = "";
+        for (const m of list) {
+            const d = new Date(m.createdAt).toDateString();
+            if (d !== last) { html += `<div class="day-sep">${dayLabel(m.createdAt)}</div>`; last = d; }
+            html += bubble(m);
+        }
+        return html;
+    }
+
+    function atBottom() {
+        const c = $("chat");
+        return c.scrollHeight - c.scrollTop - c.clientHeight < 120;
+    }
+
+    function lastDay() {
+        const all = $("chat").querySelectorAll(".msg");
+        return all.length ? all[all.length - 1].dataset.day : null;
+    }
+
+    async function init() {
+        try {
+            const rooms = await FJ.api(`/api/rooms?userId=${me.id}`);
+            room = rooms.find(r => r.code === code);
+            if (!room) { location.replace("rooms.html"); return; }
+            if (room.myStatus !== "APPROVED") { FJ.toast("Ask to join this room first", "error"); setTimeout(() => location.replace("rooms.html"), 900); return; }
+            canMod = room.canModerate;
+            document.title = room.name + " · FitJanta";
+            $("roomName").textContent = room.name;
+            $("roomSub").textContent = `${FJ.fmt(room.memberCount)} members${canMod ? " · you moderate" : ""}`;
+            $("roomIco").className = "room-ico r-" + room.code;
+            $("roomIco").innerHTML = `<i class="bi ${room.icon}"></i>`;
+            $("roomIco").style.cssText = "width:40px;height:40px;flex-basis:40px;font-size:1.1rem;border-radius:12px";
+
+            const list = await FJ.api(`/api/rooms/${code}/messages?userId=${me.id}`);
+            $("chat").innerHTML = list.length ? withDays(list, null)
+                : `<div class="empty-state" id="emptyChat"><i class="bi bi-chat-heart"></i><div class="fw-bold text-white">Say hi to the ${FJ.esc(room.name)}</div><div class="small">Share your goal, a question or today's win.</div></div>`;
+            if (list.length) { newest = list[list.length - 1].id; oldest = list[0].id; noOlder = list.length < 40; }
+            $("chat").scrollTop = $("chat").scrollHeight;
+            startPolling();
+        } catch (e) {
+            $("chat").innerHTML = `<div class="alert alert-danger m-3">${FJ.esc(e.message)}</div>`;
+        }
+    }
+
+    async function poll() {
+        if (document.hidden) return;
+        try {
+            const list = await FJ.api(`/api/rooms/${code}/messages?userId=${me.id}&after=${newest}`);
+            const fresh = list.filter(m => !document.getElementById("m-" + m.id));
+            if (!fresh.length) return;
+            $("emptyChat")?.remove();
+            const stick = atBottom();
+            $("chat").insertAdjacentHTML("beforeend", withDays(fresh, lastDay()));
+            newest = fresh[fresh.length - 1].id;
+            if (stick) $("chat").scrollTop = $("chat").scrollHeight;
+            if (fresh.some(m => m.userId !== me.id)) FJ.sound.play("tick");
+        } catch (e) {
+            if (e.status === 403) { clearInterval(polling); FJ.toast(e.message, "error"); }
+        }
+    }
+
+    function startPolling() {
+        clearInterval(polling);
+        polling = setInterval(poll, 4000);
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+    // Older messages when scrolling to the top
+    $("chat").addEventListener("scroll", async () => {
+        if ($("chat").scrollTop > 60 || loadingOld || noOlder || !oldest) return;
+        loadingOld = true;
+        try {
+            const list = await FJ.api(`/api/rooms/${code}/messages?userId=${me.id}&before=${oldest}`);
+            if (list.length) {
+                const h = $("chat").scrollHeight;
+                $("chat").insertAdjacentHTML("afterbegin", withDays(list, null));
+                oldest = list[0].id;
+                $("chat").scrollTop = $("chat").scrollHeight - h;
+            }
+            noOlder = list.length < 40;
+        } catch (e) { /* ignore */ }
+        loadingOld = false;
+    });
+
+    // ---- Sending ----
+    const input = $("text");
+    input.addEventListener("input", () => {
+        $("send").disabled = !input.value.trim();
+        input.style.height = "auto";
+        input.style.height = Math.min(120, input.scrollHeight) + "px";
+    });
+    input.addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) {
+            e.preventDefault();
+            $("composer").requestSubmit();
+        }
+    });
+    $("composer").addEventListener("submit", async e => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        $("send").disabled = true;
+        try {
+            const m = await FJ.api(`/api/rooms/${code}/messages`, { method: "POST", body: { userId: me.id, text } });
+            input.value = ""; input.style.height = "auto";
+            $("emptyChat")?.remove();
+            if (!document.getElementById("m-" + m.id)) $("chat").insertAdjacentHTML("beforeend", withDays([m], lastDay()));
+            newest = Math.max(newest, m.id);
+            $("chat").scrollTop = $("chat").scrollHeight;
+            FJ.haptic();
+        } catch (err) {
+            FJ.toast(err.message, "error");
+        } finally {
+            $("send").disabled = !input.value.trim();
+        }
+    });
+
+    $("chat").addEventListener("click", async e => {
+        const d = e.target.closest("[data-del]");
+        if (!d || !confirm("Delete this message?")) return;
+        try {
+            await FJ.api(`/api/rooms/messages/${d.dataset.del}?userId=${me.id}`, { method: "DELETE" });
+            $("m-" + d.dataset.del)?.remove();
+        } catch (err) { FJ.toast(err.message, "error"); }
+    });
+
+    // ---- Members & leaving ----
+    $("membersBtn").addEventListener("click", async () => {
+        bootstrap.Offcanvas.getOrCreateInstance($("memberSheet")).show();
+        $("memberList").innerHTML = `<div class="text-center py-4"><span class="plate-spinner"></span></div>`;
+        try {
+            const list = await FJ.api(`/api/rooms/${code}/members?userId=${me.id}`);
+            $("memberList").innerHTML = list.map(m => `
+                <div class="member-row">
+                    <a href="${FJ.profileHref(m.userId)}">${FJ.avatarOf({ name: m.name, avatarUrl: m.avatarUrl }, 42)}</a>
+                    <a href="${FJ.profileHref(m.userId)}" class="flex-grow-1 min-w-0 text-decoration-none text-reset">
+                        <div class="fw-bold text-truncate">${FJ.esc(m.name)}${m.mod ? `<span class="mod-tag">MOD</span>` : ""}</div>
+                        <div class="small text-muted">Lv ${m.level}</div></a>
+                    ${canMod && m.userId !== me.id ? `<button class="btn btn-ghost btn-sm" data-remove="${m.userId}">Remove</button>` : ""}
+                </div>`).join("") || `<div class="small text-muted">No members yet.</div>`;
+        } catch (err) { $("memberList").innerHTML = `<div class="alert alert-danger small">${FJ.esc(err.message)}</div>`; }
+    });
+    $("memberList").addEventListener("click", async e => {
+        const r = e.target.closest("[data-remove]");
+        if (!r || !confirm("Remove this member from the room?")) return;
+        try {
+            await FJ.api(`/api/rooms/${code}/members/${r.dataset.remove}/remove`, { method: "POST", body: { userId: me.id } });
+            r.closest(".member-row").remove();
+            FJ.toast("Member removed", "success");
+        } catch (err) { FJ.toast(err.message, "error"); }
+    });
+    $("leaveBtn").addEventListener("click", async () => {
+        if (!confirm("Leave this room? You'll need approval to join again.")) return;
+        try {
+            await FJ.api(`/api/rooms/${code}/leave`, { method: "POST", body: { userId: me.id } });
+            location.replace("rooms.html");
+        } catch (err) { FJ.toast(err.message, "error"); }
+    });
+
+    init();
+</script>
+</body>
+</html>
