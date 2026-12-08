@@ -47,6 +47,7 @@ const FJ_PROFILE = (() => {
                 </div>
             </div>
             <div class="ig-name">${esc(p.name)} ${p.verifiedWorkouts ? `<i class="bi bi-patch-check-fill verified-tick" title="Has verified workouts"></i>` : ""}</div>
+            ${(p.verifiedWorkouts || 0) >= 5 ? `<div class="verified-athlete" title="${p.verifiedWorkouts} workouts proven with GPS or photo"><i class="bi bi-shield-fill-check"></i>Verified athlete · ${p.verifiedWorkouts} proven workouts</div>` : ""}
             ${g ? `<div class="ig-meta text-gold"><i class="bi ${g.icon} me-1"></i>${esc(g.label)}</div>` : ""}
             ${p.bio ? `<div class="ig-bio">${esc(p.bio)}</div>` : self ? `<div class="ig-bio text-muted">Add a bio so your crew knows what you're training for.</div>` : ""}
             <div class="ig-meta">${p.city ? `<i class="bi bi-geo-alt"></i> ${esc(p.city)} · ` : ""}${joined ? `Joined ${joined}` : ""}${!self && c.followsViewer ? ` · <span class="text-gold">Follows you</span>` : ""}</div>
@@ -126,7 +127,7 @@ const FJ_PROFILE = (() => {
         if (!a.length) return empty("bi-stopwatch", "No workouts yet", state.self ? `<a href="activity.html" class="btn btn-grad btn-sm mt-2 px-3">Start a verified workout</a>` : "");
         const ver = a.filter(x => x.status === "VERIFIED");
         return `<div class="small text-muted mb-2"><i class="bi bi-shield-check text-gold me-1"></i>${ver.length} verified · only verified workouts earn XP${state.self ? "" : ". Spot a fake? Report it."}</div>`
-            + a.slice(0, 30).map(x => FJ.workoutTile(x, { canReport: !state.self, canDelete: state.self, showNote: state.self })).join("");
+            + a.slice(0, 30).map(x => FJ.workoutTile(x, { canReport: !state.self, canDelete: state.self, showNote: state.self, ownerName: state.profile.name })).join("");
     }
 
     function renderPane() {

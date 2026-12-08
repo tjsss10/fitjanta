@@ -563,6 +563,7 @@ const FJ = (() => {
         const media = a.routeJson ? `<div class="wt-media">${routeSvg(a.routeJson, 320, 130)}</div>`
             : a.proofPhotoPath ? `<div class="wt-media"><img src="${esc(a.proofPhotoPath)}" alt="Workout proof photo" loading="lazy"></div>` : "";
         const canReport = opts.canReport && a.status === "VERIFIED";
+        if (a.status === "VERIFIED") proofStore[a.id] = { a, owner: opts.ownerName || (currentUser() || {}).name || "" };
         return `<article class="workout-tile" id="act-${a.id}">
             <div class="d-flex align-items-center gap-3">
                 <span class="lt-icon ${m.tint}"><i class="bi ${m.icon}"></i></span>
@@ -579,6 +580,7 @@ const FJ = (() => {
             <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
                 <span>${esc(when)}${a.reportCount ? ` · <i class="bi bi-flag"></i> ${a.reportCount}` : ""}</span>
                 <span>
+                    ${a.status === "VERIFIED" ? `<button class="btn btn-link btn-sm p-0 text-decoration-none me-2 proof-share" data-proof-card="${a.id}"><i class="bi bi-share me-1"></i>Proof card</button>` : ""}
                     ${canReport ? `<button class="btn btn-link btn-sm p-0 text-muted text-decoration-none" data-report-activity="${a.id}" data-sound="tick"><i class="bi bi-flag me-1"></i>Report fake</button>` : ""}
                     ${opts.canDelete ? `<button class="btn btn-link btn-sm p-0 text-muted text-decoration-none ms-2" data-del-activity="${a.id}" aria-label="Delete workout"><i class="bi bi-trash3"></i></button>` : ""}
                 </span>
@@ -588,6 +590,123 @@ const FJ = (() => {
     }
 
     function FJfmt(n) { return fmt(n); }
+
+    // ------------------------------------------------------------------
+    // Verified proof card: a 1080x1350 image of a verified workout to share
+    // ------------------------------------------------------------------
+    const proofStore = {};
+
+    function currentUser() {
+        try { return JSON.parse(localStorage.getItem("fitjantaUser") || "null"); } catch (e) { return null; }
+    }
+
+    async function proofCard(a, ownerName) {
+        try { await document.fonts.load("800 80px Archivo"); await document.fonts.load("500 30px Archivo"); } catch (e) { /* fallback font */ }
+        const W = 1080, H = 1350, c = document.createElement("canvas");
+        c.width = W; c.height = H;
+        const g = c.getContext("2d");
+        const F = (w, px) => `${w} ${px}px Archivo, system-ui, sans-serif`;
+
+        // Background: deep ambient colour, like the app
+        g.fillStyle = "#060607"; g.fillRect(0, 0, W, H);
+        const glow = (x, y, r, col) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
+        glow(120, 80, 720, "rgba(58,98,90,.55)"); glow(1040, 420, 640, "rgba(104,44,48,.45)"); glow(300, 1320, 760, "rgba(56,66,104,.45)");
+
+        // Glass panel
+        const panel = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+        panel(56, 56, W - 112, H - 112, 56); g.fillStyle = "rgba(255,255,255,.05)"; g.fill();
+        g.strokeStyle = "rgba(255,255,255,.14)"; g.lineWidth = 2; g.stroke();
+
+        // Header: wordmark + verified seal
+        g.fillStyle = "#F2EEE8"; g.font = F(700, 34); g.textBaseline = "middle"; g.fillText("FitJanta", 112, 138);
+        const seal = a.proof === "GPS" ? "GPS VERIFIED" : "PHOTO VERIFIED";
+        g.font = F(700, 26); const sw = g.measureText(seal).width + 92;
+        panel(W - 112 - sw, 108, sw, 60, 30); g.fillStyle = "rgba(156,181,159,.2)"; g.fill();
+        g.strokeStyle = "rgba(156,181,159,.6)"; g.stroke();
+        g.fillStyle = "#B5CDB7"; g.beginPath(); g.arc(W - 112 - sw + 36, 138, 11, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#060607"; g.lineWidth = 4; g.beginPath(); g.moveTo(W - 112 - sw + 30, 138); g.lineTo(W - 112 - sw + 35, 143); g.lineTo(W - 112 - sw + 43, 132); g.stroke();
+        g.fillStyle = "#B5CDB7"; g.fillText(seal, W - 112 - sw + 58, 139);
+
+        // Title
+        g.fillStyle = "#F2EEE8"; g.font = F(800, 96); g.textBaseline = "alphabetic";
+        g.fillText(String(a.type || "Workout"), 112, 300);
+        const when = a.startedAt ? new Date(a.startedAt) : (a.date ? new Date(a.date) : new Date());
+        g.fillStyle = "#9B968E"; g.font = F(500, 32);
+        g.fillText(when.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), 112, 352);
+
+        // Route (or a big number when there is no GPS)
+        const box = { x: 112, y: 400, w: W - 224, h: 480 };
+        panel(box.x, box.y, box.w, box.h, 36); g.fillStyle = "rgba(0,0,0,.28)"; g.fill();
+        let pts = null;
+        try { pts = a.routeJson ? (typeof a.routeJson === "string" ? JSON.parse(a.routeJson) : a.routeJson) : null; } catch (e) { pts = null; }
+        if (pts && pts.length > 1) {
+            const lats = pts.map(p => p[0]), lngs = pts.map(p => p[1]);
+            const mnLa = Math.min(...lats), mxLa = Math.max(...lats), mnLo = Math.min(...lngs), mxLo = Math.max(...lngs);
+            const kx = Math.cos(((mnLa + mxLa) / 2) * Math.PI / 180);
+            const sx = Math.max((mxLo - mnLo) * kx, 1e-6), sy = Math.max(mxLa - mnLa, 1e-6), pad = 60;
+            const k = Math.min((box.w - 2 * pad) / sx, (box.h - 2 * pad) / sy);
+            const ox = box.x + (box.w - sx * k) / 2, oy = box.y + (box.h - sy * k) / 2;
+            const xy = pts.map(p => [ox + (p[1] - mnLo) * kx * k, box.y + box.h - (oy - box.y + (p[0] - mnLa) * k)]);
+            const line = (width, style) => { g.beginPath(); xy.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.lineWidth = width; g.strokeStyle = style; g.lineCap = "round"; g.lineJoin = "round"; g.stroke(); };
+            line(26, "rgba(217,199,168,.14)");
+            const lg = g.createLinearGradient(box.x, 0, box.x + box.w, 0); lg.addColorStop(0, "#C9978F"); lg.addColorStop(1, "#E6D6B9");
+            line(9, lg);
+            const dot = (p, col) => { g.beginPath(); g.arc(p[0], p[1], 15, 0, Math.PI * 2); g.fillStyle = col; g.fill(); g.lineWidth = 6; g.strokeStyle = "#060607"; g.stroke(); };
+            dot(xy[0], "#9CB59F"); dot(xy[xy.length - 1], "#E6D6B9");
+        } else {
+            g.textAlign = "center"; g.fillStyle = "#F2EEE8"; g.font = F(800, 200);
+            g.fillText(String(a.duration || 0), W / 2, box.y + box.h / 2 + 50);
+            g.fillStyle = "#9B968E"; g.font = F(500, 40); g.fillText("minutes, photo verified", W / 2, box.y + box.h / 2 + 120);
+            g.textAlign = "left";
+        }
+
+        // Stats
+        const stats = [];
+        if (a.distance) stats.push([String(a.distance), "km"]);
+        stats.push([String(a.duration || 0), "min"]);
+        if (a.distance && a.duration) {
+            const pace = a.duration / a.distance, m = Math.floor(pace), sec = Math.round((pace - m) * 60);
+            stats.push([`${m}:${String(sec).padStart(2, "0")}`, "min/km"]);
+        }
+        stats.push([fmt(a.calories || 0), "kcal"]);
+        stats.push(["+" + (a.xp || 0), "XP"]);
+        const cols = Math.min(stats.length, 4), cw = (W - 224) / cols;
+        stats.slice(0, 4).forEach(([v, l], i) => {
+            const x = 112 + i * cw;
+            g.fillStyle = "#F2EEE8"; g.font = F(800, 76); g.fillText(v, x, 1010);
+            g.fillStyle = "#9B968E"; g.font = F(500, 30); g.fillText(l, x, 1056);
+        });
+
+        // Footer
+        g.strokeStyle = "rgba(255,255,255,.1)"; g.lineWidth = 2; g.beginPath(); g.moveTo(112, 1120); g.lineTo(W - 112, 1120); g.stroke();
+        g.fillStyle = "#F2EEE8"; g.font = F(700, 38); g.fillText(ownerName || "FitJanta athlete", 112, 1182);
+        g.fillStyle = "#9B968E"; g.font = F(500, 26);
+        g.fillText(a.proof === "GPS" ? "Route, speed and distance checked by FitJanta" : "Photo checked by FitJanta for this workout", 112, 1226);
+        g.textAlign = "right"; g.fillStyle = "#D9C7A8"; g.font = F(600, 26);
+        g.fillText("fitjanta.vercel.app", W - 112, 1182);
+        g.fillStyle = "#625E58"; g.fillText("Proof #" + a.id, W - 112, 1226);
+        g.textAlign = "left";
+
+        const blob = await new Promise(res => c.toBlob(res, "image/png"));
+        const file = new File([blob], `fitjanta-proof-${a.id}.png`, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file], title: "Verified on FitJanta", text: `${a.type} verified on FitJanta` }); return; }
+            catch (e) { if (e && e.name === "AbortError") return; }
+        }
+        const url = URL.createObjectURL(blob), link = document.createElement("a");
+        link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast("Proof card saved to your downloads.", "success");
+    }
+
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-proof-card]");
+        if (!b) return;
+        const item = proofStore[b.dataset.proofCard];
+        if (!item) return;
+        b.disabled = true;
+        proofCard(item.a, item.owner).catch(() => toast("Couldn't make the proof card.", "error")).finally(() => { b.disabled = false; });
+    });
     // ------------------------------------------------------------------
     // Themed dialogs (replace the browser's grey confirm / prompt boxes)
     // ------------------------------------------------------------------
@@ -829,7 +948,7 @@ const FJ = (() => {
         user, setUser, logout, requireUser, refreshUser, api, API_BASE, withBase,
         esc, initials, avatar, avatarOf, profileHref, colorFor, distanceKm, fmtDistance, timeAgo, greeting, fmt, brand, nav, toast, haptic,
         countUp, celebrate, setLoading, compressImage, formatCaption, activityMeta, sound, goalLabel,
-        routeSvg, workoutTile, proofBadge, confirm: confirmBox, editText, postMedia, postTile, watchVideos, videoCover, TEXT_STYLES,
+        routeSvg, workoutTile, proofBadge, proofCard, confirm: confirmBox, editText, postMedia, postTile, watchVideos, videoCover, TEXT_STYLES,
         GOALS
     };
 })();
