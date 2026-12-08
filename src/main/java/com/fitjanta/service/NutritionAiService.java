@@ -70,6 +70,12 @@ public class NutritionAiService {
         f("Thepla", "piece", 40, 120, 3, 17, 4.5, 2, "grain", "thepla");
         f("Puri", "piece", 25, 100, 1.5, 11, 5.5, 0.5, "fried", "puri", "poori");
         f("Bhatura", "piece", 80, 300, 6, 40, 13, 1.5, "fried", "bhatura", "bhature");
+        // Full plates: mess, hostel, tiffin and thali meals (typical Indian portions)
+        f("Veg Thali", "plate", 550, 720, 22, 110, 20, 14, "whole", "veg thali", "thali", "vegetarian thali", "gujarati thali", "rajasthani thali");
+        f("Non-veg Thali", "plate", 600, 850, 42, 95, 32, 9, "protein", "non veg thali", "nonveg thali", "non-veg thali", "chicken thali", "fish thali", "mutton thali");
+        f("Mess Thali", "plate", 500, 650, 18, 105, 17, 10, "grain", "mess thali", "mess food", "mess meal", "hostel thali", "hostel food", "canteen thali", "pg food");
+        f("Tiffin (3 roti, sabzi, dal)", "portion", 400, 560, 18, 80, 17, 12, "whole", "tiffin", "dabba", "lunch box", "lunchbox");
+        f("South Indian Meals", "plate", 600, 700, 20, 120, 14, 12, "whole", "south indian meals", "south indian thali", "sapadu", "banana leaf meal", "andhra meals");
         f("Steamed Rice", "bowl", 150, 195, 4, 43, 0.4, 0.6, "grain", "rice", "chawal", "steamed rice", "white rice", "plain rice");
         f("Brown Rice", "bowl", 150, 170, 4, 36, 1.4, 2.7, "whole", "brown rice");
         // Uncooked rice is ~3x denser in calories than cooked rice (365 vs 130 kcal / 100 g)

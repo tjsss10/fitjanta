@@ -76,6 +76,11 @@ public class AccountService {
         exec("DELETE FROM chat_messages WHERE user_id = ?", id);
         exec("DELETE FROM room_members WHERE user_id = ?", id);
         exec("DELETE FROM coach_messages WHERE user_id = ?", id);
+        exec("DELETE FROM prep_checkins WHERE user_id = ?", id);
+        exec("DELETE FROM prep_plans WHERE user_id = ?", id);
+        exec("DELETE FROM gym_checkins WHERE user_id = ?", id);
+        exec("DELETE FROM crew_members WHERE user_id = ?", id);
+        exec("UPDATE crews SET owner_id = NULL WHERE owner_id = ?", id);
         exec("DELETE FROM users WHERE id = ?", id);
 
         for (String p : mediaPaths) images.delete(p);

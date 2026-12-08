@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
  * can be checked, so it can't be faked or farmed.
  *
  *   XP = verified workouts + completed (verified) challenges + 25 per territory owned
+ *        + 10 per GPS-verified visit to an approved gym (one per day)
  *
  * On start-up, workouts logged before proof existed are marked UNVERIFIED
  * (they stay in history and still count calories) and everyone's XP is rebuilt.
@@ -28,6 +29,7 @@ public class XpService implements CommandLineRunner {
 
     public static final int TERRITORY_XP = 25;
     public static final int DAILY_WORKOUT_XP_CAP = 300;
+    public static final int GYM_VISIT_XP = 10;
 
     private static final Logger log = LoggerFactory.getLogger(XpService.class);
 
@@ -37,10 +39,15 @@ public class XpService implements CommandLineRunner {
     private final TerritoryRepository territories;
     private final com.fitjanta.repository.ChallengeRepository challenges;
     private final ChallengeVerifier challengeVerifier;
+    private final com.fitjanta.repository.GymCheckinRepository gymVisits;
+    private final com.fitjanta.repository.GymRepository gyms;
 
     public XpService(UserRepository users, ActivityRepository activities,
                      ChallengeCompletionRepository completions, TerritoryRepository territories,
-                     com.fitjanta.repository.ChallengeRepository challenges, ChallengeVerifier challengeVerifier) {
+                     com.fitjanta.repository.ChallengeRepository challenges, ChallengeVerifier challengeVerifier,
+                     com.fitjanta.repository.GymCheckinRepository gymVisits, com.fitjanta.repository.GymRepository gyms) {
+        this.gymVisits = gymVisits;
+        this.gyms = gyms;
         this.challenges = challenges;
         this.challengeVerifier = challengeVerifier;
         this.users = users;
@@ -56,6 +63,10 @@ public class XpService implements CommandLineRunner {
         xp += completions.findByUserId(u.getId()).stream().filter(c -> !c.isRevoked())
                 .mapToInt(ChallengeCompletion::getXpEarned).sum();
         xp += territories.findByUserId(u.getId()).size() * TERRITORY_XP;
+        var approvedGyms = new java.util.HashSet<Long>();
+        gyms.findAll().forEach(g -> { if (g.isApproved()) approvedGyms.add(g.getId()); });
+        xp += (int) gymVisits.findByUserId(u.getId()).stream()
+                .filter(v -> approvedGyms.contains(v.getGymId())).count() * GYM_VISIT_XP;
         u.setXp(xp);
         u.setLevel(xp / 100 + 1);
         return users.save(u);
