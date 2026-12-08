@@ -6,7 +6,7 @@
     <title>Feed · FitJanta</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="css/fitjanta.css" rel="stylesheet">
@@ -143,7 +143,7 @@
                     <div class="meta">${p.userCity ? `<i class="bi bi-geo-alt"></i> ${FJ.esc(p.userCity)} · ` : ""}${FJ.timeAgo(p.createdAt)}${edited}</div>
                 </div>
                 ${mine ? `<div class="dropdown">
-                    <button class="icon-btn" style="width:36px;height:36px;background:transparent;border:0" data-bs-toggle="dropdown" aria-label="Post options"><i class="bi bi-three-dots"></i></button>
+                    <button class="more-btn" data-bs-toggle="dropdown" aria-label="Post options"><i class="bi bi-three-dots"></i></button>
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li><button class="dropdown-item" data-edit="${p.id}"><i class="bi bi-pencil me-2"></i>${isText ? "Edit text" : "Edit caption"}</button></li>
                         <li><button class="dropdown-item text-danger" data-delete="${p.id}"><i class="bi bi-trash3 me-2"></i>Delete post</button></li>
@@ -428,7 +428,7 @@
 
     $("commentList").addEventListener("click", async e => {
         const b = e.target.closest("[data-del-comment]");
-        if (!b || !confirm("Delete this comment?")) return;
+        if (!b || !(await FJ.confirm("Delete this comment?"))) return;
         try {
             const r = await FJ.api(`/api/posts/comments/${b.dataset.delComment}?userId=${me.id}`, { method: "DELETE" });
             const list = await FJ.api(`/api/posts/${openPostId}/comments`);
@@ -457,7 +457,7 @@
         if (ed) { openEdit(Number(ed.dataset.edit)); return; }
         const del = e.target.closest("[data-delete]");
         if (del) {
-            if (!confirm("Delete this post? This can't be undone.")) return;
+            if (!(await FJ.confirm("Delete this post?", "This can't be undone."))) return;
             try {
                 await FJ.api(`/api/posts/${del.dataset.delete}?userId=${me.id}`, { method: "DELETE" });
                 document.getElementById("post-" + del.dataset.delete)?.remove();
