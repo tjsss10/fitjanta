@@ -253,18 +253,22 @@ const FJ_PROFILE = (() => {
                 <a href="${FJ.profileHref(p.userId)}">${FJ.avatar(p.userName, 34, true, p.userAvatar)}</a>
                 <div class="flex-grow-1"><a class="fw-bold text-decoration-none text-reset" href="${FJ.profileHref(p.userId)}">${esc(p.userName)}</a>
                     <div class="small text-muted">${FJ.timeAgo(p.createdAt)}</div></div>
+                ${p.userId === state.me.id ? `<div class="dropdown">
+                    <button class="more-btn" data-bs-toggle="dropdown" aria-label="Post options"><i class="bi bi-three-dots"></i></button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button class="dropdown-item" data-pv-edit><i class="bi bi-pencil me-2"></i>${p.type === "TEXT" ? "Edit text" : "Edit caption"}</button></li>
+                        <li><button class="dropdown-item text-danger" data-pv-delete><i class="bi bi-trash3 me-2"></i>Delete post</button></li>
+                    </ul></div>` : ""}
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="pv-media" data-pv-dbl="${p.id}">${p.type === "VIDEO"
                 ? `<video src="${esc(p.videoUrl)}" ${p.imageUrl ? `poster="${esc(p.imageUrl)}"` : ""} playsinline controls autoplay loop></video>`
                 : p.type === "TEXT" ? `<div class="text-post ts-${p.textStyle || 0} ${(p.caption || "").length > 160 ? "small-text" : ""}">${FJ.formatCaption(p.caption)}</div>`
                 : `<img class="pv-img" src="${esc(p.imageUrl)}" alt="Post photo">`}</div>
-            <div class="pv-actions">
+            <div class="pv-actions post-actions">
                 <button class="pa-btn like-btn ${p.likedByMe ? "liked" : ""}" data-pv-like data-sound="none" aria-label="Like"><i class="bi ${p.likedByMe ? "bi-heart-fill" : "bi-heart"}"></i></button>
                 <a class="pa-btn" href="feed.html#post-${p.id}" aria-label="Comments"><i class="bi bi-chat"></i></a>
                 <button class="pa-btn ms-auto save-btn ${p.savedByMe ? "saved" : ""}" data-pv-save data-sound="none" aria-label="Save"><i class="bi ${p.savedByMe ? "bi-bookmark-fill" : "bi-bookmark"}"></i></button>
-                ${p.userId === state.me.id ? `<button class="pa-btn" data-pv-edit aria-label="Edit"><i class="bi bi-pencil"></i></button>
-                <button class="pa-btn text-danger" data-pv-delete aria-label="Delete post"><i class="bi bi-trash3"></i></button>` : ""}
             </div>
             <div class="px-3 pb-3 small">
                 <div class="fw-bold">${FJ.fmt(p.likeCount)} like${p.likeCount === 1 ? "" : "s"}</div>
@@ -278,7 +282,7 @@ const FJ_PROFILE = (() => {
         body.onclick = async e => {
             if (e.target.closest("[data-pv-edit]")) {
                 const max = p.type === "TEXT" ? 500 : 2200;
-                const text = prompt(p.type === "TEXT" ? "Edit your post (max 500 characters)" : "Edit caption (max 2200 characters)", p.caption || "");
+                const text = await FJ.editText(p.type === "TEXT" ? "Edit your post" : "Edit caption", p.caption || "", max);
                 if (text === null) return;
                 try {
                     const updated = await FJ.api(`/api/posts/${p.id}`, { method: "PUT", body: { userId: state.me.id, caption: text.slice(0, max) } });
@@ -289,7 +293,7 @@ const FJ_PROFILE = (() => {
                 return;
             }
             if (e.target.closest("[data-pv-delete]")) {
-                if (!confirm("Delete this post? This can't be undone.")) return;
+                if (!(await FJ.confirm("Delete this post?", "This can't be undone."))) return;
                 try {
                     await FJ.api(`/api/posts/${p.id}?userId=${state.me.id}`, { method: "DELETE" });
                     state.posts = (state.posts || []).filter(x => x.id !== p.id);
@@ -369,7 +373,7 @@ const FJ_PROFILE = (() => {
         }
         const rep = e.target.closest("[data-report-activity]");
         if (rep) {
-            if (!confirm("Report this workout as fake? After 3 reports it loses its XP.")) return;
+            if (!(await FJ.confirm("Report this workout as fake?", "After 3 reports it loses its XP.", "Report"))) return;
             try {
                 const r = await FJ.api(`/api/activities/${rep.dataset.reportActivity}/report`, { method: "POST", body: { userId: state.me.id } });
                 FJ.toast(r.rejected ? "Workout removed after reports" : "Reported. Thanks for keeping FitJanta fair", "success");

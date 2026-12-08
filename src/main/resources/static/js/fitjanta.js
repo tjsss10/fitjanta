@@ -588,6 +588,80 @@ const FJ = (() => {
     }
 
     function FJfmt(n) { return fmt(n); }
+    // ------------------------------------------------------------------
+    // Themed dialogs (replace the browser's grey confirm / prompt boxes)
+    // ------------------------------------------------------------------
+
+    function dialogShell() {
+        let el = document.getElementById("fjDialog");
+        if (el) return el;
+        document.body.insertAdjacentHTML("beforeend", `
+        <div class="modal fade fj-dialog" id="fjDialog" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="fjDialogForm">
+                <div class="modal-body">
+                    <div class="fj-dialog-ico" id="fjDialogIco"></div>
+                    <div class="fj-dialog-title" id="fjDialogTitle"></div>
+                    <div class="fj-dialog-text" id="fjDialogText"></div>
+                    <div id="fjDialogField"></div>
+                </div>
+                <div class="fj-dialog-actions">
+                    <button type="button" class="btn btn-ghost" data-bs-dismiss="modal" id="fjDialogCancel">Cancel</button>
+                    <button class="btn btn-grad" id="fjDialogOk">OK</button>
+                </div>
+            </form></div>
+        </div>`);
+        return document.getElementById("fjDialog");
+    }
+
+    // Verb at the start of a question decides the button and tone: "Delete this post?" -> red "Delete"
+    const DANGER = /^(delete|remove|discard|release|leave|report|clear|log out|deactivate)/i;
+
+    function openDialog({ title, text = "", okText, danger, field }) {
+        const el = dialogShell();
+        const modal = bootstrap.Modal.getOrCreateInstance(el);
+        el.querySelector("#fjDialogTitle").textContent = title;
+        el.querySelector("#fjDialogText").textContent = text;
+        el.querySelector("#fjDialogText").style.display = text ? "" : "none";
+        el.querySelector("#fjDialogIco").innerHTML = `<i class="bi ${danger ? "bi-trash3" : field ? "bi-pencil" : "bi-question-lg"}"></i>`;
+        el.querySelector("#fjDialogIco").className = "fj-dialog-ico" + (danger ? " danger" : "");
+        const ok = el.querySelector("#fjDialogOk");
+        ok.textContent = okText;
+        ok.className = "btn " + (danger ? "btn-danger-soft" : "btn-grad");
+        el.querySelector("#fjDialogField").innerHTML = field
+            ? `<textarea class="form-control mt-3" id="fjDialogInput" rows="5" maxlength="${field.max}"></textarea>
+               <div class="small text-muted text-end mt-1"><span id="fjDialogCount">0</span>/${field.max}</div>` : "";
+        const input = el.querySelector("#fjDialogInput");
+        if (input) {
+            input.value = field.value || "";
+            el.querySelector("#fjDialogCount").textContent = input.value.length;
+            input.oninput = () => el.querySelector("#fjDialogCount").textContent = input.value.length;
+        }
+        return new Promise(resolve => {
+            let result = null;
+            el.querySelector("#fjDialogForm").onsubmit = e => {
+                e.preventDefault();
+                result = input ? input.value : true;
+                modal.hide();
+            };
+            el.addEventListener("shown.bs.modal", () => (input || ok).focus(), { once: true });
+            el.addEventListener("hidden.bs.modal", () => resolve(result === null ? (input ? null : false) : result), { once: true });
+            modal.show();
+        });
+    }
+
+    /** await FJ.confirm("Delete this post?", "This can't be undone.") -> true / false */
+    function confirmBox(question, detail = "", okText) {
+        const danger = DANGER.test(question);
+        const verb = (question.match(/^\w+(\s+out)?/) || ["OK"])[0];
+        return openDialog({ title: question, text: detail, danger,
+            okText: okText || (danger ? verb.charAt(0).toUpperCase() + verb.slice(1) : "Continue") });
+    }
+
+    /** await FJ.editText("Edit caption", current, 2200) -> new text, or null if cancelled */
+    function editText(title, value, max = 2200) {
+        return openDialog({ title, okText: "Save", field: { value, max } });
+    }
+
 
     // ------------------------------------------------------------------
     // Posts: photo, video or text (shared by the feed and profiles)
@@ -695,7 +769,7 @@ const FJ = (() => {
         if (document.querySelector(".made-by")) return;
         const host = document.querySelector("main.app-shell, main.auth-hero, main") || document.body;
         host.insertAdjacentHTML("beforeend",
-            `<footer class="made-by"><span class="mb-line"></span><span class="mb-text">Designed &amp; developed by<b>Tejas Gavhane</b></span><span class="mb-line"></span></footer>`);
+            `<footer class="made-by"><span class="mb-text">Designed &amp; developed by <b>Tejas Gavhane</b></span></footer>`);
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addCredit);
     else addCredit();
@@ -755,7 +829,7 @@ const FJ = (() => {
         user, setUser, logout, requireUser, refreshUser, api, API_BASE, withBase,
         esc, initials, avatar, avatarOf, profileHref, colorFor, distanceKm, fmtDistance, timeAgo, greeting, fmt, brand, nav, toast, haptic,
         countUp, celebrate, setLoading, compressImage, formatCaption, activityMeta, sound, goalLabel,
-        routeSvg, workoutTile, proofBadge, postMedia, postTile, watchVideos, videoCover, TEXT_STYLES,
+        routeSvg, workoutTile, proofBadge, confirm: confirmBox, editText, postMedia, postTile, watchVideos, videoCover, TEXT_STYLES,
         GOALS
     };
 })();
